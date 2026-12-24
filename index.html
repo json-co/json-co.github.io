@@ -317,27 +317,28 @@
     @media (prefers-reduced-motion:reduce) {
       *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
     }
-    /* ── Output: read-only textarea + match highlight overlay ── */
-    #out-ta {
-      position:absolute; inset:0; border:none; outline:none; resize:none;
-      padding:12px 14px; color:var(--color-text); background:transparent;
-      tab-size:2; -moz-tab-size:2; white-space:pre; overflow:auto;
-      box-sizing:border-box; font-family:var(--font-mono);
-      font-size:.92rem; line-height:1.65; cursor:default;
-      caret-color:transparent; user-select:text;
-    }
-    .out-hl { position:absolute; left:0; top:0; z-index:5; pointer-events:none; border-radius:2px;
-      background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.75); }
-    [data-theme="dark"] .out-hl { background:rgba(234,179,8,.3); }
-    .out-hl[hidden] { display:none; }
     /* ── Input: textarea with virtualised line-number gutter ─── */
     .ta-wrap { position:absolute; inset:0; display:flex; overflow:hidden; font-family:var(--font-mono); font-size:.92rem; line-height:1.65; }
+    .ta-wrap[hidden] { display:none; }
     .ta-gutter { flex:none; min-width:2.8rem; padding:0 8px 0 6px; text-align:right; color:var(--color-text-faint); background:linear-gradient(180deg,var(--color-surface-offset),var(--color-surface)); border-right:1px solid var(--color-border); overflow:hidden; user-select:none; box-sizing:border-box; position:relative; }
     #in-gutter { white-space:pre; will-change:transform; }
     .ta-input { flex:1; border:none; outline:none; resize:none; padding:12px 14px; color:var(--color-text); background:transparent; caret-color:var(--color-primary); tab-size:2; -moz-tab-size:2; white-space:pre; overflow:auto; box-sizing:border-box; }
     .ta-input::placeholder { color:var(--color-text-faint); }
     .ta-input:focus { outline:none; }
-    .ta-input[readonly] { color:var(--color-text-muted); }
+    /* ── Virtual text viewer (output, and very large input) ───── */
+    .vv { position:absolute; inset:0; overflow:auto; outline:none; font-family:var(--font-mono); font-size:.92rem; line-height:1.65; color:var(--color-text); }
+    .vv[hidden] { display:none; }
+    .vv:focus-visible { outline:2px solid var(--color-primary); outline-offset:-2px; border-radius:var(--radius-lg); }
+    .vv-sizer { position:absolute; left:0; top:0; width:1px; height:1px; visibility:hidden; pointer-events:none; }
+    .vv-stage { position:sticky; top:0; left:0; width:100%; height:100%; overflow:hidden; }
+    .vv-pre, .vv-gut-in { position:absolute; left:0; top:0; margin:0; white-space:pre; font:inherit; line-height:inherit; tab-size:2; -moz-tab-size:2; will-change:transform; }
+    .vv-gut { position:absolute; left:0; top:0; height:100%; z-index:2; overflow:hidden; user-select:none; box-sizing:border-box; padding:0 8px 0 6px; text-align:right; color:var(--color-text-faint); background:linear-gradient(180deg,var(--color-surface-offset),var(--color-surface)); border-right:1px solid var(--color-border); }
+    .vv-gut-in { right:8px; left:auto; }
+    .vv.is-full .vv-stage { position:static; width:auto; height:auto; overflow:visible; }
+    .vv.is-full .vv-sizer, .vv.is-full .vv-gut { display:none; }
+    .vv.is-full .vv-pre { position:static; transform:none; will-change:auto; padding:12px 14px; min-width:max-content; }
+    .vv mark { background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.75); border-radius:2px; color:inherit; }
+    [data-theme="dark"] .vv mark { background:rgba(234,179,8,.3); }
   </style>
 </head>
 <body>
@@ -397,16 +398,17 @@
               <button type="button" class="pane-btn" id="btn-paste-icon" title="Paste from clipboard" aria-label="Paste from clipboard">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
               </button>
-              <div class="ta-wrap">
+              <div class="ta-wrap" id="ta-wrap">
                 <div class="ta-gutter" id="in-gutter-wrap" aria-hidden="true"><div id="in-gutter"></div></div>
                 <textarea id="json-input" class="ta-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste JSON here…" aria-label="Input JSON"></textarea>
               </div>
+              <div class="vv" id="in-vv" tabindex="0" hidden role="textbox" aria-readonly="true" aria-label="Large input (read-only view)"></div>
             </div>
           </div>
           <!-- ── Output ────────────────────────────────────── -->
           <div class="ed-wrap">
             <div class="ed-topbar">
-              <label for="out-ta">Output</label>
+              <label id="out-label">Output</label>
               <div style="display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;height:25px;">
                 <span class="ed-meta" id="meta-output">0 chars</span>
                 <div class="out-view-seg" role="group" aria-label="Output view mode">
@@ -437,8 +439,7 @@
                 <button type="button" class="pane-btn" id="btn-copy-icon" title="Copy to clipboard" aria-label="Copy to clipboard">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
-                <textarea id="out-ta" readonly spellcheck="false" autocomplete="off" aria-label="Formatted JSON output"></textarea>
-                <div class="out-hl" id="out-hl" hidden></div>
+                <div class="vv" id="out-vv" tabindex="0" role="textbox" aria-readonly="true" aria-labelledby="out-label"></div>
               </div>
               <div class="tree-shell" id="tree-shell" hidden>
                 <div class="tree-view" id="tree-view" aria-label="JSON tree view" role="tree"></div>
@@ -550,7 +551,7 @@ function _coreFactory(){
       while(i<n){c=s.charCodeAt(i);if(c===32||c===10||c===13||c===9) i++;else break;}
       if(i>=n){
         if(st===4) break;
-        fail(i,st===0&&!stack.length&&p===0?'Input is empty':'Unexpected end of input'+(stack.length?' (missing \''+(stack[stack.length-1]===1?'}':']')+'\')':''));
+        fail(i,st===0&&!stack.length&&p===0&&!chunks.length?'Input is empty':'Unexpected end of input'+(stack.length?' (missing \''+(stack[stack.length-1]===1?'}':']')+'\')':''));
       }
       if(p+16>cap) grow(16);
       c=s.charCodeAt(i);
@@ -619,17 +620,6 @@ function _coreFactory(){
     for(const c of ch) for(let k=0;k<c.length;k+=8192) parts.push(String.fromCharCode.apply(null,c.subarray(k,Math.min(c.length,k+8192))));
     return parts.join('');
   }
-  function utf8Len(s){
-    let b=0;
-    for(let i=0,n=s.length;i<n;i++){
-      const c=s.charCodeAt(i);
-      if(c<0x80) b++;
-      else if(c<0x800) b+=2;
-      else if(c>=0xD800&&c<=0xDBFF&&i+1<n){const d=s.charCodeAt(i+1);if(d>=0xDC00&&d<=0xDFFF){b+=4;i++;}else b+=3;}
-      else b+=3;
-    }
-    return b;
-  }
   function countLines(s){
     if(!s) return 1;
     let n=1,i=-1;
@@ -649,7 +639,7 @@ function _coreFactory(){
     }
     return msg;
   }
-  return {reformat,toText,utf8Len,countLines,lineCol,fmtError};
+  return {reformat,toText,countLines,lineCol,fmtError};
 }
 /* ═══════════════════════════════════════════════════════════════
    2. WEB WORKER — formats large input off the main thread.
@@ -663,21 +653,18 @@ function _workerMain(){
     const d=ev.data;
     if(d.op==='clear'){src=null;return;}
     const t0=performance.now();
-    let preview,inChars;
     try{
       if(d.file) src=await d.file.text();             /* File is read inside the Worker */
       else if(typeof d.raw==='string') src=d.raw;
       if(src==null) throw new Error('No input loaded. Paste JSON or upload a file.');
-      if(d.wantPreview){preview=src.slice(0,d.wantPreview);inChars=src.length;}
       if(!/\S/.test(src)) throw new Error('Input is empty, please paste some JSON first.');
       const r=CORE.reformat(src,d.unit);
       /* Transfer the output chunks (zero-copy) instead of cloning a huge string */
-      self.postMessage({id:d.id,ok:true,mode:d.mode,chunks:r.chunks,lone:r.lone,lines:r.lines,bytes:r.bytes,ms:performance.now()-t0,preview,inChars},
+      self.postMessage({id:d.id,ok:true,mode:d.mode,chunks:r.chunks,lone:r.lone,lines:r.lines,bytes:r.bytes,ms:performance.now()-t0},
         r.chunks.map(c=>c.buffer));
     }catch(e){
-      self.postMessage({id:d.id,ok:false,mode:d.mode,message:CORE.fmtError(e,src),preview,inChars});
+      self.postMessage({id:d.id,ok:false,mode:d.mode,message:CORE.fmtError(e,src),pos:(e&&typeof e.pos==='number')?e.pos:undefined});
     }
-    if(d.file) src=null;                                /* files are re-read on demand: saves memory */
   };
 }
 const CORE=_coreFactory();
@@ -687,7 +674,249 @@ const WORKER_URL=(()=>{
 })();
 
 /* ═══════════════════════════════════════════════════════════════
-   3. THEME TOGGLE
+   3. HELPERS — growable Uint32 list + virtual text viewer
+   ═══════════════════════════════════════════════════════════════ */
+class U32List{
+  constructor(){this.a=new Uint32Array(1024);this.n=0;}
+  push(v){
+    if(this.n===this.a.length){const b=new Uint32Array(this.a.length*2);b.set(this.a);this.a=b;}
+    this.a[this.n++]=v;
+  }
+  clear(){this.a=new Uint32Array(1024);this.n=0;}
+}
+
+/* Virtual text viewer.
+   - Text up to `fullMax` chars is rendered natively (normal selection, scrolling).
+   - Anything bigger is rendered "virtually": only the visible lines AND visible
+     columns exist in the DOM, so there is no size limit for lines or for the
+     whole text. Huge scroll ranges are scaled to fit browser element limits.   */
+function createViewer(root,opts){
+  opts=opts||{};
+  const FULL_MAX=opts.fullMax||0,GUTTER=!!opts.gutter,MAXPX=8000000;
+  root.classList.add('vv');
+  root.innerHTML='<div class="vv-sizer"></div><div class="vv-stage"><div class="vv-gut"><div class="vv-gut-in"></div></div><pre class="vv-pre"></pre></div>';
+  const sizer=root.children[0],stage=root.children[1];
+  const gut=stage.children[0],gutIn=gut.firstChild,pre=stage.children[1];
+  if(!GUTTER) gut.style.display='none';
+  let text='',N=1,starts=null,maxCols=0,full=true,hl=null,M=null;
+  let topV=0,leftV=0,expST=0,expSL=0,raf=0,allSel=false;
+  let gutW=0,Hv=0,Hs=0,Wv=0,Ws=0,rangeV=0,rangeSV=0,rangeW=0,rangeSW=0;
+  root.classList.add('is-full');
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  const measure=()=>{
+    const cs=getComputedStyle(pre);
+    const fs=parseFloat(cs.fontSize)||14;
+    let lh=parseFloat(cs.lineHeight);if(!lh) lh=fs*1.65;
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+    const cw=ctx.measureText('0'.repeat(100)).width/100||fs*0.6;
+    M={lh,cw,padT:12,padB:12,padL:14,padR:14};
+  };
+  const countL=s=>{let n=1,i=-1;while((i=s.indexOf('\n',i+1))!==-1) n++;return n;};
+  /* line index: starts[k] = offset of line k; starts[N] = text.length+1 */
+  const buildIndex=(s,known)=>{
+    const L=s.length;
+    const n=known>0?known:countL(s);
+    const st=new Uint32Array(n+1);
+    let k=0,i=0,mc=0;
+    for(;;){
+      if(k>=n) return buildIndex(s,0);               /* known count was wrong: recount */
+      st[k]=i;
+      let e=s.indexOf('\n',i);if(e===-1) e=L;
+      let len=e-i;
+      if(len>0&&s.charCodeAt(i)===9){let t=1;while(i+t<e&&s.charCodeAt(i+t)===9) t++;len+=t;}   /* tab = 2 columns */
+      if(len>mc) mc=len;
+      k++;
+      if(e>=L) break;
+      i=e+1;
+    }
+    st[k]=L+1;
+    return {st,n:k,mc};
+  };
+  const leadTabs=(ls,le)=>{
+    if(le<=ls||text.charCodeAt(ls)!==9) return 0;
+    let t=1;while(ls+t<le&&text.charCodeAt(ls+t)===9) t++;
+    return t;
+  };
+  const recalc=()=>{
+    const vh=root.clientHeight,vw=root.clientWidth;
+    rangeV=Math.max(0,Hv-vh);rangeSV=Math.max(0,Hs-vh);
+    rangeW=Math.max(0,Wv-vw);rangeSW=Math.max(0,Ws-vw);
+  };
+  const toST=v=>rangeV>0?v*rangeSV/rangeV:0;
+  const fromST=s=>rangeSV>0?s*rangeV/rangeSV:0;
+  const toSL=v=>rangeW>0?v*rangeSW/rangeW:0;
+  const fromSL=s=>rangeSW>0?s*rangeW/rangeSW:0;
+
+  const renderFull=()=>{
+    if(!hl){pre.textContent=text;return;}
+    const a=Math.min(hl.pos,text.length),b=Math.min(text.length,hl.pos+Math.max(1,hl.len));
+    pre.innerHTML=esc(text.slice(0,a))+'<mark>'+esc(text.slice(a,b))+'</mark>'+esc(text.slice(b));
+  };
+  const renderVirtual=()=>{
+    raf=0;
+    const vh=root.clientHeight,vw=root.clientWidth;
+    if(full||!vh||!vw||!starts) return;
+    if(!M) measure();
+    const first=Math.max(0,Math.floor((topV-M.padT)/M.lh));
+    const offY=topV-(M.padT+first*M.lh);
+    const count=Math.max(0,Math.min(N-first,Math.ceil((vh+offY)/M.lh)+1));
+    const leftCol=Math.floor(leftV/M.cw),offX=leftV-leftCol*M.cw;
+    const cols=Math.ceil((vw-gutW)/M.cw)+2;
+    let html='',g='';
+    for(let k=first;k<first+count;k++){
+      const ls=starts[k],le=starts[k+1]-1;
+      const t=leadTabs(ls,le),ind=t*2;
+      let seg;
+      if(leftCol>=ind){const a=ls+t+(leftCol-ind);seg=a<le?text.slice(a,Math.min(le,a+cols)):'';}
+      else{const padn=Math.min(cols,ind-leftCol);seg=' '.repeat(padn)+text.slice(ls+t,Math.min(le,ls+t+cols-padn));}
+      if(hl){
+        const hs=Math.max(hl.pos,ls),he=Math.min(hl.pos+Math.max(1,hl.len),le);
+        if(he>hs){
+          const dc=c=>(c-ls)<t?(c-ls)*2:(c-ls)+t;
+          const a=Math.max(0,dc(hs)-leftCol),b=Math.min(seg.length,dc(he)-leftCol);
+          if(b>a) seg=esc(seg.slice(0,a))+'<mark>'+esc(seg.slice(a,b))+'</mark>'+esc(seg.slice(b));
+          else seg=esc(seg);
+        }else seg=esc(seg);
+      }else seg=esc(seg);
+      html+=seg+'\n';
+      if(GUTTER) g+=(k+1)+'\n';
+    }
+    pre.innerHTML=html;
+    pre.style.transform='translate('+(gutW+M.padL-offX)+'px,'+(-offY)+'px)';
+    if(GUTTER){gutIn.textContent=g;gutIn.style.transform='translateY('+(-offY)+'px)';}
+    if(allSel&&document.activeElement===root){
+      const sel=getSelection(),r=document.createRange();
+      r.selectNodeContents(pre);sel.removeAllRanges();sel.addRange(r);
+    }
+  };
+  const schedule=()=>{if(!raf) raf=requestAnimationFrame(renderVirtual);};
+  const setPos=(tv,lv)=>{
+    recalc();
+    topV=clamp(tv,0,rangeV);leftV=clamp(lv,0,rangeW);
+    root.scrollTop=toST(topV);expST=root.scrollTop;
+    root.scrollLeft=toSL(leftV);expSL=root.scrollLeft;
+    renderVirtual();
+  };
+  const layout=()=>{
+    if(full) return;
+    if(!M) measure();
+    gutW=GUTTER?Math.ceil((String(N).length+1)*M.cw)+14:0;
+    if(GUTTER) gut.style.width=gutW+'px';
+    Hv=N*M.lh+M.padT+M.padB;Hs=Math.min(Hv,MAXPX);
+    Wv=maxCols*M.cw+M.padL+M.padR+gutW;Ws=Math.min(Wv,MAXPX);
+    sizer.style.height=Hs+'px';sizer.style.width=Ws+'px';
+    setPos(topV,leftV);
+  };
+  const setText=(s,known)=>{
+    text=s;hl=null;allSel=false;topV=0;leftV=0;
+    full=FULL_MAX>0&&s.length<=FULL_MAX;
+    root.classList.toggle('is-full',full);
+    if(full){
+      starts=null;N=1;pre.textContent=s;pre.style.transform='';
+      sizer.style.height='1px';sizer.style.width='1px';
+      root.scrollTop=0;root.scrollLeft=0;
+      return;
+    }
+    const r=buildIndex(s,known);
+    starts=r.st;N=r.n;maxCols=r.mc;
+    pre.textContent='';
+    layout();
+  };
+  const clear=()=>{
+    text='';starts=null;N=1;maxCols=0;hl=null;allSel=false;full=true;topV=leftV=0;
+    root.classList.add('is-full');
+    pre.textContent='';gutIn.textContent='';
+    sizer.style.height='1px';sizer.style.width='1px';
+  };
+  const reveal=(pos,len)=>{
+    hl={pos,len:len||1};
+    if(full){
+      renderFull();
+      const mk=pre.querySelector('mark');if(!mk) return;
+      const r=mk.getBoundingClientRect(),c=root.getBoundingClientRect();
+      if(r.top<c.top+4||r.bottom>c.bottom-4) root.scrollTop+=(r.top-c.top)-root.clientHeight/3;
+      if(r.left<c.left+4||r.right>c.right-4) root.scrollLeft+=(r.left-c.left)-root.clientWidth/3;
+      return;
+    }
+    if(!starts) return;
+    if(!M) measure();
+    let lo=0,hi=N-1;
+    while(lo<hi){const mid=(lo+hi+1)>>1;if(starts[mid]<=pos) lo=mid;else hi=mid-1;}
+    const k=lo,ls=starts[k],t=leadTabs(ls,starts[k+1]-1);
+    const col=(pos-ls)<t?(pos-ls)*2:(pos-ls)+t;
+    recalc();
+    const vh=root.clientHeight,vw=root.clientWidth;
+    const y=M.padT+k*M.lh;
+    let nt=topV;
+    if(y<topV+M.lh||y+2*M.lh>topV+vh) nt=Math.max(0,y-vh/3);
+    const x=col*M.cw,span=Math.min(hl.len,60)*M.cw,view=vw-gutW-M.padL-M.padR;
+    let nl=leftV;
+    if(x<leftV||x+span>leftV+view) nl=Math.max(0,x-view/3);
+    setPos(nt,nl);
+  };
+  const clearHighlight=()=>{
+    if(!hl) return;
+    hl=null;
+    if(full) renderFull();else renderVirtual();
+  };
+  const refresh=remeasure=>{
+    if(remeasure) M=null;
+    if(!full) layout();
+  };
+  const selectAll=()=>{
+    const sel=getSelection(),r=document.createRange();
+    r.selectNodeContents(pre);sel.removeAllRanges();sel.addRange(r);
+    allSel=!full;
+  };
+
+  root.addEventListener('scroll',()=>{
+    if(full) return;
+    recalc();
+    const st=root.scrollTop,sl=root.scrollLeft;
+    if(Math.abs(st-expST)>0.5){topV=fromST(st);expST=st;}
+    if(Math.abs(sl-expSL)>0.5){leftV=fromSL(sl);expSL=sl;}
+    schedule();
+  },{passive:true});
+  root.addEventListener('wheel',e=>{
+    if(full||e.ctrlKey||!M) return;
+    const u=e.deltaMode===1?M.lh:e.deltaMode===2?root.clientHeight:1;
+    let dx=e.deltaX*u,dy=e.deltaY*u;
+    if(e.shiftKey&&!dx){dx=dy;dy=0;}
+    if(!((dy&&Hv>Hs)||(dx&&Wv>Ws))) return;           /* native scrolling is fine unless scaled */
+    e.preventDefault();
+    setPos(topV+dy,leftV+dx);
+  },{passive:false});
+  root.addEventListener('keydown',e=>{
+    const ctrl=e.ctrlKey||e.metaKey,k=e.key;
+    if(ctrl&&(k==='a'||k==='A')){e.preventDefault();selectAll();return;}
+    if(full||!M||ctrl&&k!=='Home'&&k!=='End') return;
+    const vh=root.clientHeight;let h=true;
+    switch(k){
+      case 'ArrowDown':setPos(topV+M.lh,leftV);break;
+      case 'ArrowUp':setPos(topV-M.lh,leftV);break;
+      case 'PageDown':setPos(topV+vh-M.lh,leftV);break;
+      case 'PageUp':setPos(topV-vh+M.lh,leftV);break;
+      case 'ArrowRight':setPos(topV,leftV+M.cw*4);break;
+      case 'ArrowLeft':setPos(topV,leftV-M.cw*4);break;
+      case 'Home':ctrl?setPos(0,0):setPos(topV,0);break;
+      case 'End':ctrl?setPos(Hv,0):setPos(topV,Wv);break;
+      default:h=false;
+    }
+    if(h) e.preventDefault();
+  });
+  root.addEventListener('mousedown',()=>{allSel=false;});
+  root.addEventListener('copy',e=>{
+    if(allSel&&!full&&e.clipboardData){e.clipboardData.setData('text/plain',text);e.preventDefault();}
+  });
+  if(typeof ResizeObserver!=='undefined') new ResizeObserver(()=>{if(!full) layout();}).observe(root);
+  root.__vv={info:()=>({N,maxCols,topV,leftV,full,Hv,Hs,Wv,Ws,len:text.length,first:Math.max(0,Math.floor((topV-12)/(M?M.lh:24)))})};
+  return {setText,clear,reveal,clearHighlight,refresh,selectAll,get length(){return text.length;}};
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   4. THEME TOGGLE
    ═══════════════════════════════════════════════════════════════ */
 (()=>{
   const html=document.documentElement;
@@ -712,43 +941,43 @@ const WORKER_URL=(()=>{
 })();
 
 /* ═══════════════════════════════════════════════════════════════
-   4. MAIN APP
+   5. MAIN APP
    ═══════════════════════════════════════════════════════════════ */
 (()=>{
   'use strict';
-  /* ── Tunables ─────────────────────────────────────────────── */
-  const SYNC_THRESHOLD=100_000;     /* below this: format on main thread (no Worker round-trip) */
-  const AUTO_LIMIT    =1_000_000;   /* above this: no auto-format while typing                 */
-  const EDIT_LIMIT    =2_000_000;   /* above this: input becomes a read-only preview           */
-  const PREVIEW_CHARS =100_000;     /* size of that preview                                    */
-  const OUT_WINDOW    =2_000_000;   /* max chars shown in the output box at once               */
-  const TREE_LIMIT    =25_000_000;  /* tree view limit                                         */
-  const TREE_PAGE     =200;         /* tree children rendered per "Show more"                  */
-  const MAX_MATCHES   =100_000;     /* search results kept for navigation                      */
-  const LEAF_MAX      =10_000;      /* long string values are shortened in the tree            */
+  /* ── Tuning (performance switches only — none of these cap what you can open) ── */
+  const SYNC_THRESHOLD=100_000;     /* below this: format on the main thread (no Worker round-trip)  */
+  const VIEWER_THRESHOLD=2_000_000; /* input above this is shown in the fast read-only viewer        */
+  const FULL_RENDER=500_000;        /* output up to this is rendered natively (normal selection)     */
+  const TREE_PAGE=200;              /* tree children added at a time (auto-loads while you scroll)   */
+  const LEAF_PREVIEW=10_000;        /* very long string values start collapsed in the tree           */
 
   /* ── DOM refs ─────────────────────────────────────────────── */
   const $=id=>document.getElementById(id);
   const metaIn=$('meta-input'),metaOut=$('meta-output'),msgBox=$('msg-box'),spinner=$('w-spinner');
   const linesEl=$('lines-text'),bytesEl=$('bytes-text'),fileIn=$('file-in'),dropZone=$('drop-zone');
   const indentSelect=$('indent-select'),treeViewEl=$('tree-view'),treeShell=$('tree-shell');
-  const outEdShell=$('out-ed-shell'),outTa=$('out-ta'),outHl=$('out-hl');
+  const outEdShell=$('out-ed-shell');
   const viewRawBtn=$('view-raw'),viewTreeBtn=$('view-tree');
   const searchBar=$('search-bar'),searchInput=$('search-input'),searchRegexBtn=$('search-regex');
   const searchCount=$('search-count'),searchPrev=$('search-prev'),searchNext=$('search-next'),searchClose=$('search-close');
-  const taIn=$('json-input'),gutterWrap=$('in-gutter-wrap'),gutter=$('in-gutter');
+  const taIn=$('json-input'),taWrap=$('ta-wrap'),gutterWrap=$('in-gutter-wrap'),gutter=$('in-gutter');
+  const inVVEl=$('in-vv');
+  const outVV=createViewer($('out-vv'),{fullMax:FULL_RENDER});
+  const inVV=createViewer(inVVEl,{gutter:true});
 
   /* ── State ────────────────────────────────────────────────── */
   let indent=2,lastMode='beautify',outputMode='raw',debTimer=null,searchTimer=null;
-  let pendingId=0,lastFormatted='',win={start:0,end:0};
+  let pendingId=0,lastFormatted='';
   let parsed,parsedOk=false;              /* lazily parsed for tree view */
   let treeBuilt=false,rootMeta=null,treeHlRow=null;
-  let big=null,srcToken=0;                /* big = {file}|{raw} when input is a read-only preview */
+  let big=null,srcToken=0;                /* big = {file|raw} while the input is shown in the viewer */
   let inLines=1;
   let searchOpen=false,useRegex=false;
-  let rawMatches=[],rawCur=0,rawCapped=false;
-  let treeMatches=[],treeCur=0,treeCapped=false;
-  let hl=null;                            /* current raw-match highlight {line,vcol,vlen} */
+  const mPos=new U32List(),mLen=new U32List();
+  let rawCur=0,rawDone=true,rawJob=0;
+  const tOff=new U32List(),tLen=new U32List(),tData=new U32List();
+  let treeCur=0,treeDone=true,treeJob=0;
 
   const fmt=n=>Number(n).toLocaleString();
   const unitOf=ind=>typeof ind==='number'?' '.repeat(ind):ind;
@@ -797,8 +1026,7 @@ const WORKER_URL=(()=>{
     const d=ev.data;
     busy=false;
     if(d.id!==pendingId) return;
-    if(d.preview!==undefined&&big&&!big.previewShown) showPreview(d.preview,d.inChars);
-    if(!d.ok){spinner.classList.remove('active');applyError(d.message);return;}
+    if(!d.ok){spinner.classList.remove('active');applyError(d.message,d.pos);return;}
     decodeChunks(d).then(text=>{
       if(d.id!==pendingId) return;
       spinner.classList.remove('active');
@@ -806,22 +1034,18 @@ const WORKER_URL=(()=>{
     });
   }
 
-  /* ── Input gutter (virtualised: only visible numbers drawn) ── */
+  /* ── Input gutter for the editable textarea (virtualised) ──── */
   let mCache=new WeakMap();
   const metrics=el=>{
     let m=mCache.get(el);if(m) return m;
     const cs=getComputedStyle(el);
     const fs=parseFloat(cs.fontSize)||14;
     let lh=parseFloat(cs.lineHeight);if(!lh||cs.lineHeight==='normal') lh=fs*1.65;
-    const ctx=document.createElement('canvas').getContext('2d');
-    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
-    const cw=ctx.measureText('0'.repeat(100)).width/100||fs*0.6;
-    m={lh,cw,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0,padL:parseFloat(cs.paddingLeft)||0,tab:parseInt(cs.tabSize,10)||2};
+    m={lh,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0};
     mCache.set(el,m);return m;
   };
-  const resetMetrics=()=>{mCache=new WeakMap();};
-  /* Real rendered line height. Browsers round line boxes slightly, which adds
-     up over thousands of lines, so derive it from scrollHeight when possible. */
+  const resetMetrics=()=>{mCache=new WeakMap();outVV.refresh(true);inVV.refresh(true);};
+  /* Real rendered line height (browsers round line boxes slightly) */
   const effLh=(el,lines)=>{
     const m=metrics(el);
     if(lines>50&&el.scrollHeight>el.clientHeight+1) return (el.scrollHeight-m.padT-m.padB)/lines;
@@ -852,76 +1076,56 @@ const WORKER_URL=(()=>{
   const exitBig=()=>{
     if(!big) return;
     big=null;srcToken++;
-    taIn.readOnly=false;
+    inVV.clear();
+    inVVEl.hidden=true;taWrap.hidden=false;
     if(w&&!busy) w.postMessage({op:'clear'});
+    scheduleGutter();
   };
+  const bigMeta=len=>{metaIn.textContent=fmt(len)+' chars · large input (read-only view; Clear to edit)';};
   const enterBig=(src,name)=>{
-    big={...src,name,previewShown:false};srcToken++;
-    taIn.readOnly=true;
-    if(src.raw!==undefined) showPreview(src.raw.slice(0,PREVIEW_CHARS),src.raw.length);
-    else{taIn.value='';metaIn.textContent='Loading…';recountInput();}
-  };
-  function showPreview(preview,total){
-    if(!big) return;
-    big.previewShown=true;
-    const note=total>preview.length
-      ?'\n\n… read-only preview: first '+fmt(preview.length)+' of '+fmt(total)+' chars. Click Clear to type new input.'
-      :'';
-    taIn.value=preview+note;taIn.scrollTop=0;
-    metaIn.textContent=fmt(total)+' chars (read-only preview)';
-    recountInput();
-  }
-
-  /* ── Output display (windowed) ────────────────────────────── */
-  const updateOutMeta=()=>{
-    const L=lastFormatted.length;
-    metaOut.textContent=L>OUT_WINDOW
-      ?fmt(L)+' chars · showing '+fmt(win.start)+'–'+fmt(win.end)
-      :fmt(L)+' chars';
-  };
-  const showOutWindow=start=>{
-    const s=lastFormatted,L=s.length;
-    if(L<=OUT_WINDOW){win={start:0,end:L,lines:0};outTa.value=s;}
+    big={...src,name};srcToken++;
+    const me=big;
+    taWrap.hidden=true;inVVEl.hidden=false;
+    inVV.clear();
+    if(src.raw!==undefined){inVV.setText(src.raw);bigMeta(src.raw.length);}
     else{
-      start=Math.max(0,Math.min(start,L-1));
-      let a=start===0?0:s.lastIndexOf('\n',start)+1;
-      if(start-a>OUT_WINDOW/4) a=start-(OUT_WINDOW>>3);       /* very long line (e.g. minified) */
-      let b=Math.min(L,a+OUT_WINDOW);
-      if(b<L){const nl=s.indexOf('\n',b);if(nl!==-1&&nl-b<OUT_WINDOW/4) b=nl;}
-      win={start:a,end:b,lines:0};outTa.value=s.slice(a,b);
+      metaIn.textContent='Reading '+name+'…';
+      src.file.text().then(t=>{
+        if(big!==me) return;
+        me.raw=t;inVV.setText(t);bigMeta(t.length);
+      },e=>{if(big===me) setMsg('Upload failed',(e&&e.message)||'Unable to read this file.','err');});
     }
-    win.lines=CORE.countLines(outTa.value);
-    outTa.scrollTop=0;outTa.scrollLeft=0;
-    updateOutMeta();
   };
 
   /* ── Result / error ───────────────────────────────────────── */
   const clearOutput=()=>{
+    rawJob++;treeJob++;
     lastFormatted='';parsed=undefined;parsedOk=false;
-    outTa.value='';win={start:0,end:0,lines:0};
-    treeViewEl.textContent='';treeBuilt=false;rootMeta=null;treeHlRow=null;
-    hideHl();rawMatches=[];rawCur=0;treeMatches=[];treeCur=0;rawCapped=treeCapped=false;
+    outVV.clear();
+    treeViewEl.textContent='';treeBuilt=false;rootMeta=null;treeHlRow=null;metas.length=0;longs.length=0;
+    mPos.clear();mLen.clear();tOff.clear();tLen.clear();tData.clear();rawCur=0;treeCur=0;rawDone=true;treeDone=true;
     metaOut.textContent='0 chars';linesEl.textContent='0';bytesEl.textContent='0';
     updateCount();
   };
   function applyResult(mode,formatted,lines,bytes,ms){
     clearOutput();
     lastFormatted=formatted;
-    showOutWindow(0);
+    outVV.setText(formatted,lines);
+    metaOut.textContent=fmt(formatted.length)+' chars';
     linesEl.textContent=fmt(lines);
     bytesEl.textContent=fmt(bytes);
     const t=ms!=null?' ('+(ms<10?ms.toFixed(1):Math.round(ms))+' ms)':'';
     setMsg(mode==='beautify'?'Beautified':'Minified',
       (mode==='beautify'
         ?'Formatted with '+(typeof indent==='number'?indent+' spaces':'tabs')+'.'
-        :'All unnecessary whitespace removed.')
-      +(formatted.length>OUT_WINDOW?' Large output: the box shows a 2 MB window; Copy and Download include everything.':'')+t,'ok');
+        :'All unnecessary whitespace removed.')+t,'ok');
     if(outputMode==='tree') buildTreeAsync();
     else if(searchOpen&&searchInput.value) runSearch(false);
   }
-  function applyError(message){
+  function applyError(message,pos){
     clearOutput();
     setMsg('Error',message,'err');
+    if(big&&typeof pos==='number'&&inVV.length) inVV.reveal(pos,1);   /* jump to the error in the big input */
   }
 
   /* ── Dispatch ─────────────────────────────────────────────── */
@@ -934,7 +1138,7 @@ const WORKER_URL=(()=>{
       applyResult(mode,text,r.lines,r.bytes,performance.now()-t0);
     }catch(e){
       if(id!==pendingId) return;
-      applyError(CORE.fmtError(e,raw));
+      applyError(CORE.fmtError(e,raw),e&&e.pos);
     }
   };
   const dispatch=mode=>{
@@ -949,7 +1153,6 @@ const WORKER_URL=(()=>{
         (b.raw!==undefined?Promise.resolve(b.raw):b.file.text()).then(t=>{
           if(id!==pendingId||big!==b) return;
           b.raw=t;
-          if(!b.previewShown) showPreview(t.slice(0,PREVIEW_CHARS),t.length);
           spinner.classList.remove('active');
           runSync(t,mode,unit,id);
         },e=>{spinner.classList.remove('active');applyError(e.message||'Unable to read file.');});
@@ -957,10 +1160,9 @@ const WORKER_URL=(()=>{
       }
       if(busy) restartWorker();
       const msg={id,mode,unit};
-      if(workerToken!==srcToken){
-        if(big.file){msg.file=big.file;workerToken=-2;}   /* File handle is cheap to resend; Worker does not cache it */
-        else{msg.raw=big.raw;workerToken=srcToken;}       /* pasted text is cached in the Worker */
-        if(!big.previewShown) msg.wantPreview=PREVIEW_CHARS;
+      if(workerToken!==srcToken){               /* send the source once; the Worker caches it */
+        if(big.file) msg.file=big.file;else msg.raw=big.raw;
+        workerToken=srcToken;
       }
       if(lastFormatted.length>20_000_000) clearOutput();  /* free the old huge output before building a new one */
       setMsg('Working','Formatting '+(big.name||'input')+' in the background…');
@@ -1007,7 +1209,7 @@ const WORKER_URL=(()=>{
     }catch(e){setMsg('Copy failed',e.message||'Clipboard access denied.','err');}
   };
   const takeText=(text,label)=>{
-    if(text.length>EDIT_LIMIT){
+    if(text.length>VIEWER_THRESHOLD){
       clearOutput();enterBig({raw:text},label);
       dispatch('beautify');
     }else{
@@ -1016,7 +1218,7 @@ const WORKER_URL=(()=>{
   };
   const pasteIn=async()=>{
     try{
-      if(!(navigator.clipboard&&window.isSecureContext)){setMsg('Paste unavailable','Use Ctrl+V in the input box.','err');return;}
+      if(!(navigator.clipboard&&window.isSecureContext)){setMsg('Paste unavailable','Use Ctrl+V.','err');return;}
       const text=await navigator.clipboard.readText();
       if(!text) return;
       takeText(text,'pasted text');
@@ -1037,7 +1239,7 @@ const WORKER_URL=(()=>{
   const loadFile=async file=>{
     if(!file) return;
     try{
-      if(file.size>EDIT_LIMIT){
+      if(file.size>VIEWER_THRESHOLD){
         pendingId++;clearOutput();
         enterBig({file},file.name);
         setMsg('Loading',file.name+' ('+(file.size/1048576).toFixed(1)+' MB) — reading and formatting in the background…');
@@ -1053,12 +1255,13 @@ const WORKER_URL=(()=>{
   };
 
   /* ═══════════════════════════════════════════════════════════
-     TREE VIEW — lazy parse, paged children, no per-node animation
+     TREE VIEW — lazy parse, children load as you scroll
      ═══════════════════════════════════════════════════════════ */
   class RawNum{constructor(s){this.s=s;}}            /* keeps big/exact numbers as written */
   const REVIVER_SOURCE=(()=>{let ok=false;try{JSON.parse('1',(k,v,c)=>{ok=!!(c&&typeof c.source==='string');return v;});}catch(_){}return ok;})();
+  const NEEDS_RAW=/(?:^|[:,\[])\s*-?(?:\d{16,}|\d+\.\d*0(?!\d)|\d+(?:\.\d+)?[eE])/;
   const parseForTree=s=>{
-    if(REVIVER_SOURCE&&/\d{16}|\d\.\d*0(?!\d)|\d[eE]/.test(s))
+    if(REVIVER_SOURCE&&NEEDS_RAW.test(s))
       return JSON.parse(s,(k,v,c)=>(typeof v==='number'&&c&&typeof c.source==='string'&&c.source!==String(v))?new RawNum(c.source):v);
     return JSON.parse(s);
   };
@@ -1067,7 +1270,18 @@ const WORKER_URL=(()=>{
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const keyText=(key,isArr)=>isArr?'['+key+']':JSON.stringify(key);
   const leafText=v=>v===null?'null':v instanceof RawNum?v.s:typeof v==='string'?JSON.stringify(v):String(v);
-  const metas=[];
+  const metas=[],longs=[];
+
+  /* Auto-load the next page of children when its button scrolls near the view */
+  const io=('IntersectionObserver' in window)?new IntersectionObserver(entries=>{
+    for(const en of entries){
+      if(!en.isIntersecting) continue;
+      const btn=en.target;io.unobserve(btn);
+      if(!btn.isConnected) continue;
+      const m=metas[Number(btn.dataset.moreId)];
+      if(m&&btn.dataset.dir==='1') extend(m,1);
+    }
+  },{root:treeShell,rootMargin:'800px'}):null;
 
   const buildNode=(value,key,isArrKey,isLast)=>{
     const node=document.createElement('div');node.className='tn';
@@ -1078,8 +1292,12 @@ const WORKER_URL=(()=>{
     if(!isContainer(value)){
       const cls=value===null?'json-null':value instanceof RawNum||typeof value==='number'?'json-num':typeof value==='boolean'?'json-bool':'json-str';
       let txt=leafText(value),extra='';
-      if(txt.length>LEAF_MAX){extra='<span class="tn-trunc"> …('+fmt(txt.length-LEAF_MAX)+' more chars)</span>';txt=txt.slice(0,LEAF_MAX);}
-      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+'<span class="'+cls+'">'+esc(txt)+'</span>'+extra+comma+'</div>';
+      if(txt.length>LEAF_PREVIEW){
+        const id=longs.length;longs.push(txt);
+        extra='<span class="tn-trunc"><button type="button" class="tn-more-btn" data-long-id="'+id+'">show all '+fmt(txt.length)+' chars</button> </span>';
+        txt=txt.slice(0,LEAF_PREVIEW);
+      }
+      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+extra+'<span class="'+cls+'">'+esc(txt)+'</span>'+(extra?'<span class="tn-trunc"> …</span>':'')+comma+'</div>';
       return node;
     }
     const isArr=Array.isArray(value);
@@ -1106,11 +1324,10 @@ const WORKER_URL=(()=>{
     metas.push(meta);node._meta=meta;
     return node;
   };
-  /* Children are rendered as a window [from,to) of at most a few pages.
-     "Show previous/next" buttons extend it; search jumps re-window it. */
   const moreBtn=(meta,dir,n,left)=>{
     const m=document.createElement('div');m.className='tn-more';
     m.innerHTML='<button type="button" class="tn-more-btn" data-more-id="'+meta.id+'" data-dir="'+dir+'">Show '+(dir<0?'previous ':'next ')+fmt(n)+' ('+fmt(left)+' '+(dir<0?'above':'remaining')+')</button>';
+    if(dir>0&&io) io.observe(m.firstElementChild);
     return m;
   };
   const buildRange=(meta,from,to)=>{
@@ -1136,7 +1353,7 @@ const WORKER_URL=(()=>{
     meta.from=from;meta.to=to;meta.rendered=true;
     refreshMore(meta);
   };
-  const extend=(meta,dir)=>{
+  function extend(meta,dir){
     if(dir>0){
       const to=Math.min(meta.count,meta.to+TREE_PAGE);
       const frag=buildRange(meta,meta.to,to);
@@ -1150,7 +1367,7 @@ const WORKER_URL=(()=>{
       meta.from=from;
     }
     refreshMore(meta);
-  };
+  }
   const ensureChild=(meta,idx)=>{
     if(!meta.rendered) renderRange(meta,0,TREE_PAGE);
     if(idx>=meta.from&&idx<meta.to) return;
@@ -1169,21 +1386,27 @@ const WORKER_URL=(()=>{
     meta.row.setAttribute('aria-expanded',String(open));
   };
   treeViewEl.addEventListener('click',e=>{
+    const lg=e.target.closest('[data-long-id]');
+    if(lg){
+      const full=longs[Number(lg.dataset.longId)],valEl=lg.parentElement.nextElementSibling;
+      if(full!==undefined&&valEl){valEl.textContent=full;if(valEl.nextElementSibling&&valEl.nextElementSibling.classList.contains('tn-trunc')) valEl.nextElementSibling.remove();lg.parentElement.remove();}
+      return;
+    }
     const more=e.target.closest('[data-more-id]');
     if(more){const m=metas[Number(more.dataset.moreId)];if(m) extend(m,Number(more.dataset.dir));return;}
     const r=e.target.closest('[data-tn-id]');
     if(r){const m=metas[Number(r.dataset.tnId)];if(m) setOpen(m,!m.open);}
   });
   const buildTree=()=>{
-    treeViewEl.textContent='';metas.length=0;rootMeta=null;treeHlRow=null;treeBuilt=true;
+    treeViewEl.textContent='';metas.length=0;longs.length=0;rootMeta=null;treeHlRow=null;treeBuilt=true;
     if(!lastFormatted) return;
-    if(lastFormatted.length>TREE_LIMIT){
-      treeViewEl.innerHTML='<p class="tree-note">Tree view is limited to '+fmt(TREE_LIMIT)+' chars. This output has '+fmt(lastFormatted.length)+'. Use Raw view.</p>';
-      return;
-    }
     if(parsed===undefined){
       try{parsed=parseForTree(lastFormatted);parsedOk=true;}
-      catch(e){parsedOk=false;treeViewEl.innerHTML='<p class="tree-note">Tree render failed: '+esc(e.message)+'</p>';return;}
+      catch(e){
+        parsedOk=false;
+        treeViewEl.innerHTML='<p class="tree-note">The tree could not be built: '+esc((e&&e.message)||String(e))+'. This usually means the browser ran out of memory for this size. The Raw view still shows everything.</p>';
+        return;
+      }
     }
     const rootEl=buildNode(parsed,null,false,true);
     treeViewEl.appendChild(rootEl);
@@ -1194,15 +1417,16 @@ const WORKER_URL=(()=>{
     if(treeBuilt) {if(searchOpen&&searchInput.value) runSearch(false);return;}
     if(!lastFormatted){treeViewEl.textContent='';return;}
     spinner.classList.add('active');
-    const id=pendingId;
-    setTimeout(()=>{                                   /* let the spinner paint first */
+    const id=pendingId,len=lastFormatted.length;
+    if(len>20_000_000) setMsg('Building tree','Parsing '+fmt(len)+' chars. This can take a while and uses a lot of memory…');
+    setTimeout(()=>{                                   /* let the spinner/message paint first */
       if(id!==pendingId||outputMode!=='tree'){spinner.classList.remove('active');return;}
       const t0=performance.now();
       buildTree();
       spinner.classList.remove('active');
-      if(lastFormatted.length>1_000_000) setMsg('Tree view','Built in '+Math.round(performance.now()-t0)+' ms.','ok');
+      if(len>1_000_000) setMsg('Tree view','Built in '+Math.round(performance.now()-t0)+' ms.','ok');
       if(searchOpen&&searchInput.value) runSearch(false);
-    },16);
+    },len>20_000_000?60:16);
   };
   const setViewMode=mode=>{
     outputMode=mode;
@@ -1211,12 +1435,12 @@ const WORKER_URL=(()=>{
     treeShell.hidden=isRaw;
     viewRawBtn.setAttribute('aria-pressed',String(isRaw));
     viewTreeBtn.setAttribute('aria-pressed',String(!isRaw));
-    if(isRaw){hideHl();if(searchOpen&&searchInput.value) runSearch(false);}
-    else{hideHl();buildTreeAsync();}
+    if(isRaw){outVV.refresh();if(searchOpen&&searchInput.value) runSearch(false);}
+    else buildTreeAsync();
   };
 
   /* ═══════════════════════════════════════════════════════════
-     SEARCH
+     SEARCH — runs in time slices over the FULL output, no match limit
      ═══════════════════════════════════════════════════════════ */
   const escRe=q=>q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   const makePattern=flags=>{
@@ -1227,99 +1451,107 @@ const WORKER_URL=(()=>{
   };
   const updateCount=()=>{
     const isRaw=outputMode==='raw';
-    const total=isRaw?rawMatches.length/2:treeMatches.length;
+    const total=isRaw?mPos.n:tOff.n;
     const cur=isRaw?rawCur:treeCur;
-    const capped=isRaw?rawCapped:treeCapped;
+    const done=isRaw?rawDone:treeDone;
     if(!searchInput.value){searchCount.textContent='';searchCount.className='search-count';searchPrev.disabled=searchNext.disabled=true;return;}
     if(total===0){
-      searchCount.textContent='No results';searchCount.className='search-count no-results';
+      searchCount.textContent=done?'No results':'Searching…';
+      searchCount.className=done?'search-count no-results':'search-count';
       searchPrev.disabled=searchNext.disabled=true;
     }else{
-      searchCount.textContent=(cur||'–')+' / '+fmt(total)+(capped?'+':'');
+      searchCount.textContent=(cur||'–')+' / '+fmt(total)+(done?'':'+');
       searchCount.className='search-count has-results';
       searchPrev.disabled=searchNext.disabled=false;
     }
   };
-  /* Raw search: runs on the FULL output, not just the visible window */
   const runSearchRaw=jump=>{
-    rawMatches=[];rawCur=0;rawCapped=false;hideHl();
+    const token=++rawJob;
+    mPos.clear();mLen.clear();rawCur=0;rawDone=false;outVV.clearHighlight();
     const re=makePattern('gi');
-    if(!re||!lastFormatted){updateCount();return;}
-    const s=lastFormatted;let m;
-    while((m=re.exec(s))!==null){
-      if(m[0].length===0){re.lastIndex++;continue;}      /* avoid infinite loop on empty matches */
-      if(rawMatches.length>=MAX_MATCHES*2){rawCapped=true;break;}
-      rawMatches.push(m.index,m[0].length);
-    }
-    if(jump&&rawMatches.length){rawCur=1;goRaw(0);}
-    updateCount();
-  };
-  function hideHl(){hl=null;outHl.hidden=true;}
-  const placeHl=()=>{
-    if(!hl||outputMode!=='raw'){outHl.hidden=true;return;}
-    const m=metrics(outTa),lh=effLh(outTa,win.lines);
-    outHl.style.width=Math.max(2,hl.vlen*m.cw)+'px';
-    outHl.style.height=lh+'px';
-    outHl.style.transform='translate('+(m.padL+hl.vcol*m.cw-outTa.scrollLeft)+'px,'+(m.padT+hl.line*lh-outTa.scrollTop)+'px)';
-    outHl.hidden=false;
-  };
-  const goRaw=k=>{
-    const s=lastFormatted,pos=rawMatches[2*k],len=rawMatches[2*k+1];
-    if(pos<win.start||pos+len>win.end) showOutWindow(Math.max(0,pos-(OUT_WINDOW>>2)));
-    let line=0,i=win.start-1;
-    while((i=s.indexOf('\n',i+1))!==-1&&i<pos) line++;
-    const lineStart=Math.max(win.start,s.lastIndexOf('\n',pos-1)+1);
-    let tabs=0;while(s.charCodeAt(lineStart+tabs)===9&&lineStart+tabs<pos) tabs++;
-    let lineEnd=s.indexOf('\n',pos);if(lineEnd===-1||lineEnd>win.end) lineEnd=win.end;
-    const m=metrics(outTa);
-    hl={line,vcol:(pos-lineStart)+tabs*(m.tab-1),vlen:Math.max(1,Math.min(len,lineEnd-pos))};
-    const lh=effLh(outTa,win.lines);
-    const y=m.padT+line*lh,x=m.padL+hl.vcol*m.cw;
-    if(y<outTa.scrollTop||y+lh>outTa.scrollTop+outTa.clientHeight) outTa.scrollTop=Math.max(0,y-outTa.clientHeight/3);
-    if(x<outTa.scrollLeft||x+hl.vlen*m.cw>outTa.scrollLeft+outTa.clientWidth) outTa.scrollLeft=Math.max(0,x-outTa.clientWidth/3);
-    placeHl();
-  };
-  let hlRaf=0;
-  outTa.addEventListener('scroll',()=>{if(hl&&!hlRaf) hlRaf=requestAnimationFrame(()=>{hlRaf=0;placeHl();});},{passive:true});
-
-  /* Tree search: walks the parsed data, stores index paths */
-  const runSearchTree=jump=>{
-    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
-    treeMatches=[];treeCur=0;treeCapped=false;
-    const re=makePattern('i');
-    if(!re||!parsedOk||!isContainer(parsed)){updateCount();return;}
-    const path=[];
-    const walk=node=>{
-      const isArr=Array.isArray(node),keys=isArr?null:Object.keys(node),len=isArr?node.length:keys.length;
-      for(let k=0;k<len;k++){
-        if(treeMatches.length>=MAX_MATCHES){treeCapped=true;return;}
-        const key=isArr?k:keys[k],v=node[key];
-        const t=keyText(key,isArr)+': '+(isContainer(v)?(Array.isArray(v)?'[':'{'):leafText(v));
-        path.push(k);
-        if(re.test(t)) treeMatches.push(path.slice());
-        if(isContainer(v)) walk(v);
-        path.pop();
-        if(treeCapped) return;
+    if(!re||!lastFormatted){rawDone=true;updateCount();return;}
+    const s=lastFormatted,L=s.length,CHUNK=4_000_000;
+    const OVER=useRegex?2000:searchInput.value.length;
+    let a=0,piece=null,b=0,pStart=0,jumped=false;
+    const step=()=>{
+      if(token!==rawJob) return;
+      const t0=performance.now();
+      while(a<L){
+        if(piece===null){b=Math.min(L,a+CHUNK);piece=s.slice(a,Math.min(L,b+OVER));pStart=a;re.lastIndex=0;}
+        const lim=b-pStart;
+        let m,cnt=0,paused=false;
+        while((m=re.exec(piece))!==null){
+          cnt++;
+          if(m[0].length===0){re.lastIndex++;}
+          else{
+            if(m.index>=lim&&b<L) break;                 /* belongs to the next chunk */
+            mPos.push(pStart+m.index);mLen.push(m[0].length);
+            if(jump&&!jumped){jumped=true;rawCur=1;goRaw(0);}
+          }
+          if((cnt&4095)===0&&performance.now()-t0>25){paused=true;break;}
+        }
+        if(paused){updateCount();setTimeout(step,0);return;}
+        a=b;piece=null;
+        if(performance.now()-t0>25){updateCount();setTimeout(step,0);return;}
       }
+      rawDone=true;updateCount();
     };
-    walk(parsed);
-    if(jump&&treeMatches.length){treeCur=1;goTree(0);}
-    updateCount();
+    step();
+  };
+  const goRaw=k=>{outVV.reveal(mPos.a[k],mLen.a[k]);};
+
+  /* Tree search: iterative walk over the parsed data, time-sliced, paths stored compactly */
+  const runSearchTree=jump=>{
+    const token=++treeJob;
+    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
+    tOff.clear();tLen.clear();tData.clear();treeCur=0;treeDone=false;
+    const re=makePattern('i');
+    if(!re||!parsedOk||!isContainer(parsed)){treeDone=true;updateCount();return;}
+    const nodes=[parsed],keysS=[Array.isArray(parsed)?null:Object.keys(parsed)],idx=[0];
+    let jumped=false;
+    const step=()=>{
+      if(token!==treeJob) return;
+      const t0=performance.now();let c=0;
+      while(nodes.length){
+        const d=nodes.length-1,node=nodes[d],keys=keysS[d],i=idx[d];
+        const len=keys?keys.length:node.length;
+        if(i>=len){nodes.pop();keysS.pop();idx.pop();continue;}
+        idx[d]=i+1;
+        const key=keys?keys[i]:i,v=node[key],cont=isContainer(v);
+        const t=keyText(key,!keys)+': '+(cont?(Array.isArray(v)?'[':'{'):leafText(v));
+        if(re.test(t)){
+          tOff.push(tData.n);tLen.push(d+1);
+          for(let q=0;q<=d;q++) tData.push(idx[q]-1);
+          if(jump&&!jumped){jumped=true;treeCur=1;goTree(0);}
+        }
+        if(cont){nodes.push(v);keysS.push(Array.isArray(v)?null:Object.keys(v));idx.push(0);}
+        if((++c&1023)===0&&performance.now()-t0>25){updateCount();setTimeout(step,0);return;}
+      }
+      treeDone=true;updateCount();
+    };
+    step();
   };
   const goTree=k=>{
-    const p=treeMatches[k];if(!p||!rootMeta) return;
+    if(k<0||k>=tOff.n||!rootMeta) return;
+    const off=tOff.a[k],n=tLen.a[k];
     let meta=rootMeta,row=null;
-    for(let d=0;d<p.length;d++){
-      const idx=p[d];
+    for(let d=0;d<n;d++){
+      const idx=tData.a[off+d];
       setOpen(meta,true);
       ensureChild(meta,idx);
       const el=meta.childEls[idx];if(!el) return;
-      if(d===p.length-1) row=el.firstElementChild;
+      if(d===n-1) row=el.firstElementChild;
       else{meta=el._meta;if(!meta) return;}
     }
     if(treeHlRow) treeHlRow.classList.remove('tree-sh','active');
     treeHlRow=row;
-    if(row){row.classList.add('tree-sh','active');row.scrollIntoView({block:'nearest'});}
+    if(row){
+      row.classList.add('tree-sh','active');
+      /* scroll only the tree pane (scrollIntoView could also scroll the whole page) */
+      const r=row.getBoundingClientRect(),c=treeShell.getBoundingClientRect();
+      if(r.top<c.top+4||r.bottom>c.bottom-4) treeShell.scrollTop+=(r.top-c.top)-treeShell.clientHeight/3;
+      if(r.left<c.left+4||r.right>c.right-4) treeShell.scrollLeft+=(r.left-c.left)-treeShell.clientWidth/3;
+    }
   };
   const runSearch=(jump=true)=>{
     clearTimeout(searchTimer);searchTimer=null;
@@ -1330,11 +1562,11 @@ const WORKER_URL=(()=>{
   const navSearch=dir=>{
     if(searchTimer) runSearch(true);                 /* flush a pending debounced search */
     if(outputMode==='raw'){
-      const total=rawMatches.length/2;if(!total) return;
+      const total=mPos.n;if(!total) return;
       rawCur=rawCur+dir;if(rawCur>total) rawCur=1;if(rawCur<1) rawCur=total;
       goRaw(rawCur-1);
     }else{
-      const total=treeMatches.length;if(!total) return;
+      const total=tOff.n;if(!total) return;
       treeCur=treeCur+dir;if(treeCur>total) treeCur=1;if(treeCur<1) treeCur=total;
       goTree(treeCur-1);
     }
@@ -1349,12 +1581,12 @@ const WORKER_URL=(()=>{
   function closeSearch(){
     if(!searchOpen) return;
     clearTimeout(searchTimer);searchTimer=null;
-    searchOpen=false;
-    rawMatches=[];rawCur=0;treeMatches=[];treeCur=0;rawCapped=treeCapped=false;
+    searchOpen=false;rawJob++;treeJob++;
+    mPos.clear();mLen.clear();tOff.clear();tLen.clear();tData.clear();rawCur=0;treeCur=0;rawDone=true;treeDone=true;
     searchInput.value='';searchBar.setAttribute('hidden','');
     searchCount.textContent='';searchCount.className='search-count';
     searchPrev.disabled=searchNext.disabled=true;
-    hideHl();
+    outVV.clearHighlight();
     if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
   }
 
@@ -1367,15 +1599,22 @@ const WORKER_URL=(()=>{
     recountInput();
     clearTimeout(debTimer);
     if(!hasText(val)){pendingId++;clearOutput();setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');return;}
-    if(val.length>AUTO_LIMIT){setMsg('Auto-format paused','Input is over '+fmt(AUTO_LIMIT)+' chars. Press Beautify or Ctrl+Enter.');return;}
-    debTimer=setTimeout(beautify,300);
+    debTimer=setTimeout(beautify,300+Math.round(val.length/2000));   /* wait a little longer for bigger text */
   });
   taIn.addEventListener('scroll',scheduleGutter,{passive:true});
   taIn.addEventListener('paste',e=>{
     const text=e.clipboardData&&e.clipboardData.getData('text/plain');
-    if(!text||text.length<=EDIT_LIMIT) return;               /* normal paste */
-    const all=taIn.value.length===0||(taIn.selectionStart===0&&taIn.selectionEnd===taIn.value.length);
-    if(!all) return;
+    if(!text||text.length<=VIEWER_THRESHOLD) return;         /* normal paste */
+    e.preventDefault();
+    const v=taIn.value,a=taIn.selectionStart,b=taIn.selectionEnd;
+    takeText(v.slice(0,a)+text+v.slice(b),'pasted text');
+  });
+  /* Paste anywhere on the page (for example while the big read-only view is focused) */
+  document.addEventListener('paste',e=>{
+    const t=e.target;
+    if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT')) return;
+    const text=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(!text) return;
     e.preventDefault();
     takeText(text,'pasted text');
   });
@@ -1404,7 +1643,7 @@ const WORKER_URL=(()=>{
   $('btn-download').addEventListener('click',download);
   $('btn-sample').addEventListener('click',()=>{
     const sample={
-      app:'JSON Beautifier',version:'3.0.0',
+      app:'JSON Beautifier',version:'4.0.0',
       features:['beautify','minify','validate','copy','download','dark-mode','search','tree'],
       hosting:{platform:'GitHub',static:true},
       keyboard:{beautify:'Ctrl+Enter',minify:'Ctrl+M',find:'Ctrl+F',clear:'Ctrl+Shift+X'}
@@ -1453,8 +1692,8 @@ const WORKER_URL=(()=>{
     if(ctrl&&e.shiftKey&&k==='x')             {e.preventDefault();makeItReady();return;}
   });
 
-  window.addEventListener('resize',()=>{resetMetrics();scheduleGutter();if(hl) placeHl();});
-  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{resetMetrics();scheduleGutter();if(hl) placeHl();});
+  window.addEventListener('resize',()=>{resetMetrics();scheduleGutter();});
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{resetMetrics();scheduleGutter();});
 
   /* ── Initial state ────────────────────────────────────────── */
   setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');
