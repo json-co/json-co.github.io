@@ -223,7 +223,6 @@
     .vbtn:not([aria-pressed="true"]):hover { background:var(--color-surface-dynamic); }
     /* ── Tree shell ───────────────────────────────────────────── */
     .tree-shell {
-      min-width:0; max-width:100%;
       border:1px solid var(--color-border); border-radius:var(--radius-lg);
       overflow:auto; background:var(--color-surface-2); box-shadow:var(--shadow-inset);
       min-height:calc(100vh - 270px); height:calc(100vh - 270px);
@@ -258,7 +257,7 @@
     .tn-row.tree-sh.active { background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.65); }
     [data-theme="dark"] .tn-row.tree-sh.active { background:rgba(234,179,8,.3); }
     /* ── Search overlay ──────────────────────────────────────── */
-    .out-shells { position:relative; min-width:0; }
+    .out-shells { position:relative; }
     .search-overlay {
       position:absolute; top:0; right:0; z-index:30;
       display:flex; align-items:center;
@@ -517,4 +516,1190 @@ function _coreFactory(){
       o.set(a,p);p+=a.length;
     };
     const stack=[];                 /* 1 = object, 2 = array */
-    let lines=1,i=0,c,lone=false,st=0,extra=0;   /* extra = UTF-8 bytes 
+    let lines=1,i=0,c,lone=false,st=0,extra=0;   /* extra = UTF-8 bytes beyond 1 per UTF-16 unit */   /* st: 0 value, 1 after value, 2 key, 3 colon, 4 done */
+    if(n&&s.charCodeAt(0)===0xFEFF) i=1;  /* skip BOM */
+    const str=()=>{                 /* copy + validate a string token starting at s[i]=='"' */
+      const start=i;
+      o[p++]=34;i++;
+      for(;;){
+        if(p+8>cap) grow(8);
+        if(i>=n) fail(start,'Unterminated string');
+        const d=s.charCodeAt(i);
+        if(d===34){o[p++]=34;i++;return;}
+        if(d<32) fail(i,'Bad control character in string (must be escaped)');
+        if(d===92){
+          const e=s.charCodeAt(i+1);
+          if(e<128&&ESC[e]){o[p++]=92;o[p++]=e;i+=2;continue;}
+          if(e===117&&HEX[s.charCodeAt(i+2)&127]&&s.charCodeAt(i+2)<128&&HEX[s.charCodeAt(i+3)&127]&&s.charCodeAt(i+3)<128
+             &&HEX[s.charCodeAt(i+4)&127]&&s.charCodeAt(i+4)<128&&HEX[s.charCodeAt(i+5)&127]&&s.charCodeAt(i+5)<128){
+            o[p++]=92;o[p++]=117;o[p++]=s.charCodeAt(i+2);o[p++]=s.charCodeAt(i+3);o[p++]=s.charCodeAt(i+4);o[p++]=s.charCodeAt(i+5);i+=6;continue;
+          }
+          if(i+1>=n) fail(start,'Unterminated string');
+          fail(i,'Bad escape sequence in string');
+        }
+        if((d&0xF800)===0xD800){
+          const e=s.charCodeAt(i+1);
+          if(d<=0xDBFF&&(e&0xFC00)===0xDC00){o[p++]=d;o[p++]=e;i+=2;extra+=2;continue;}
+          lone=true;
+        }
+        if(d>=0x80) extra+=d<0x800?1:2;
+        o[p++]=d;i++;
+      }
+    };
+    const isD=x=>x>=48&&x<=57;
+    for(;;){
+      while(i<n){c=s.charCodeAt(i);if(c===32||c===10||c===13||c===9) i++;else break;}
+      if(i>=n){
+        if(st===4) break;
+        fail(i,st===0&&!stack.length&&p===0&&!chunks.length?'Input is empty':'Unexpected end of input'+(stack.length?' (missing \''+(stack[stack.length-1]===1?'}':']')+'\')':''));
+      }
+      if(p+16>cap) grow(16);
+      c=s.charCodeAt(i);
+      if(st===0){
+        if(c===34){str();st=stack.length?1:4;}
+        else if(c===123||c===91){
+          const close=c===123?125:93;
+          let j=i+1;while(j<n){const d=s.charCodeAt(j);if(d===32||d===10||d===13||d===9) j++;else break;}
+          o[p++]=c;
+          if(s.charCodeAt(j)===close){o[p++]=close;i=j+1;st=stack.length?1:4;}
+          else{
+            stack.push(c===123?1:2);
+            if(pretty){indent(stack.length);lines++;}
+            i++;st=c===123?2:0;
+          }
+        }else if(c===45||isD(c)){
+          const start=i;
+          if(c===45) i++;
+          let d=s.charCodeAt(i);
+          if(d===48){i++;}
+          else if(d>=49&&d<=57){i++;while(isD(s.charCodeAt(i))) i++;}
+          else fail(i,'Invalid number: expected a digit');
+          if(s.charCodeAt(i)===46){i++;if(!isD(s.charCodeAt(i))) fail(i,'Invalid number: expected a digit after \'.\'');while(isD(s.charCodeAt(i))) i++;}
+          d=s.charCodeAt(i);
+          if(d===101||d===69){i++;d=s.charCodeAt(i);if(d===43||d===45) i++;if(!isD(s.charCodeAt(i))) fail(i,'Invalid number: expected a digit in exponent');while(isD(s.charCodeAt(i))) i++;}
+          if(p+(i-start)>cap) grow(i-start);
+          for(let k=start;k<i;k++) o[p++]=s.charCodeAt(k);
+          st=stack.length?1:4;
+        }else if(c===116&&s.startsWith('true',i)){o[p++]=116;o[p++]=114;o[p++]=117;o[p++]=101;i+=4;st=stack.length?1:4;}
+        else if(c===102&&s.startsWith('false',i)){o[p++]=102;o[p++]=97;o[p++]=108;o[p++]=115;o[p++]=101;i+=5;st=stack.length?1:4;}
+        else if(c===110&&s.startsWith('null',i)){o[p++]=110;o[p++]=117;o[p++]=108;o[p++]=108;i+=4;st=stack.length?1:4;}
+        else fail(i,'Unexpected '+show(s,i)+', expected a value');
+      }else if(st===1){
+        const top=stack[stack.length-1];
+        if(c===44){
+          o[p++]=44;if(pretty){indent(stack.length);lines++;}
+          i++;st=top===1?2:0;
+        }else if((c===125&&top===1)||(c===93&&top===2)){
+          stack.pop();if(pretty){indent(stack.length);lines++;}
+          if(p+1>cap) grow(1);
+          o[p++]=c;i++;st=stack.length?1:4;
+        }else fail(i,'Unexpected '+show(s,i)+', expected \',\' or \''+(top===1?'}':']')+'\'');
+      }else if(st===2){
+        if(c!==34) fail(i,'Unexpected '+show(s,i)+', expected a property name in double quotes');
+        str();st=3;
+      }else if(st===3){
+        if(c!==58) fail(i,'Unexpected '+show(s,i)+', expected \':\'');
+        o[p++]=58;if(pretty) o[p++]=32;i++;st=0;
+      }else{
+        fail(i,'Unexpected '+show(s,i)+' after the end of the JSON value');
+      }
+    }
+    if(p) {chunks.push(o.subarray(0,p));total+=p;}
+    return {chunks,lines,bytes:total+extra,lone,length:total};
+  }
+  /* Chunks -> string (synchronous) */
+  function toText(r){
+    const ch=r.chunks;
+    if(dec&&!r.lone){
+      const d=new TextDecoder('utf-16le');
+      const parts=[];
+      for(let k=0;k<ch.length;k++) parts.push(d.decode(ch[k],{stream:k<ch.length-1}));
+      return parts.join('');
+    }
+    const parts=[];                   /* exact path (keeps lone surrogates) */
+    for(const c of ch) for(let k=0;k<c.length;k+=8192) parts.push(String.fromCharCode.apply(null,c.subarray(k,Math.min(c.length,k+8192))));
+    return parts.join('');
+  }
+  function countLines(s){
+    if(!s) return 1;
+    let n=1,i=-1;
+    while((i=s.indexOf('\n',i+1))!==-1) n++;
+    return n;
+  }
+  function lineCol(s,pos){
+    let line=1,last=-1,i=-1;
+    while((i=s.indexOf('\n',i+1))!==-1&&i<pos){line++;last=i;}
+    return {line,col:pos-last};
+  }
+  function fmtError(e,s){
+    const msg=(e&&e.message)||'Unknown error';
+    if(e&&typeof e.pos==='number'&&s!=null){
+      const {line,col}=lineCol(s,e.pos);
+      return 'Line '+line+', Column '+col+' — '+msg;
+    }
+    return msg;
+  }
+  return {reformat,toText,countLines,lineCol,fmtError};
+}
+/* ═══════════════════════════════════════════════════════════════
+   2. WEB WORKER — formats large input off the main thread.
+      Keeps the last source text cached, so changing indent or
+      switching Beautify/Minify does not resend a huge payload.
+   ═══════════════════════════════════════════════════════════════ */
+function _workerMain(){
+  'use strict';
+  let src=null;
+  self.onmessage=async ev=>{
+    const d=ev.data;
+    if(d.op==='clear'){src=null;return;}
+    const t0=performance.now();
+    try{
+      if(d.file) src=await d.file.text();             /* File is read inside the Worker */
+      else if(typeof d.raw==='string') src=d.raw;
+      if(src==null) throw new Error('No input loaded. Paste JSON or upload a file.');
+      if(!/\S/.test(src)) throw new Error('Input is empty, please paste some JSON first.');
+      const r=CORE.reformat(src,d.unit);
+      /* Transfer the output chunks (zero-copy) instead of cloning a huge string */
+      self.postMessage({id:d.id,ok:true,mode:d.mode,chunks:r.chunks,lone:r.lone,lines:r.lines,bytes:r.bytes,ms:performance.now()-t0},
+        r.chunks.map(c=>c.buffer));
+    }catch(e){
+      self.postMessage({id:d.id,ok:false,mode:d.mode,message:CORE.fmtError(e,src),pos:(e&&typeof e.pos==='number')?e.pos:undefined});
+    }
+  };
+}
+const CORE=_coreFactory();
+const WORKER_URL=(()=>{
+  try{return URL.createObjectURL(new Blob(['const CORE=('+_coreFactory.toString()+')();\n('+_workerMain.toString()+')();'],{type:'application/javascript'}));}
+  catch(_){return null;}
+})();
+
+/* ═══════════════════════════════════════════════════════════════
+   3. HELPERS — growable Uint32 list + virtual text viewer
+   ═══════════════════════════════════════════════════════════════ */
+class U32List{
+  constructor(){this.a=new Uint32Array(1024);this.n=0;}
+  push(v){
+    if(this.n===this.a.length){const b=new Uint32Array(this.a.length*2);b.set(this.a);this.a=b;}
+    this.a[this.n++]=v;
+  }
+  clear(){this.a=new Uint32Array(1024);this.n=0;}
+}
+
+/* Virtual text viewer.
+   - Text up to `fullMax` chars is rendered natively (normal selection, scrolling).
+   - Anything bigger is rendered "virtually": only the visible lines AND visible
+     columns exist in the DOM, so there is no size limit for lines or for the
+     whole text. Huge scroll ranges are scaled to fit browser element limits.   */
+function createViewer(root,opts){
+  opts=opts||{};
+  const FULL_MAX=opts.fullMax||0,GUTTER=!!opts.gutter,MAXPX=8000000;
+  root.classList.add('vv');
+  root.innerHTML='<div class="vv-sizer"></div><div class="vv-stage"><div class="vv-gut"><div class="vv-gut-in"></div></div><pre class="vv-pre"></pre></div>';
+  const sizer=root.children[0],stage=root.children[1];
+  const gut=stage.children[0],gutIn=gut.firstChild,pre=stage.children[1];
+  if(!GUTTER) gut.style.display='none';
+  let text='',N=1,starts=null,maxCols=0,full=true,hl=null,M=null;
+  let topV=0,leftV=0,expST=0,expSL=0,raf=0,allSel=false;
+  let gutW=0,Hv=0,Hs=0,Wv=0,Ws=0,rangeV=0,rangeSV=0,rangeW=0,rangeSW=0;
+  root.classList.add('is-full');
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+  const measure=()=>{
+    const cs=getComputedStyle(pre);
+    const fs=parseFloat(cs.fontSize)||14;
+    let lh=parseFloat(cs.lineHeight);if(!lh) lh=fs*1.65;
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+    const cw=ctx.measureText('0'.repeat(100)).width/100||fs*0.6;
+    M={lh,cw,padT:12,padB:12,padL:14,padR:14};
+  };
+  const countL=s=>{let n=1,i=-1;while((i=s.indexOf('\n',i+1))!==-1) n++;return n;};
+  /* line index: starts[k] = offset of line k; starts[N] = text.length+1 */
+  const buildIndex=(s,known)=>{
+    const L=s.length;
+    const n=known>0?known:countL(s);
+    const st=new Uint32Array(n+1);
+    let k=0,i=0,mc=0;
+    for(;;){
+      if(k>=n) return buildIndex(s,0);               /* known count was wrong: recount */
+      st[k]=i;
+      let e=s.indexOf('\n',i);if(e===-1) e=L;
+      let len=e-i;
+      if(len>0&&s.charCodeAt(i)===9){let t=1;while(i+t<e&&s.charCodeAt(i+t)===9) t++;len+=t;}   /* tab = 2 columns */
+      if(len>mc) mc=len;
+      k++;
+      if(e>=L) break;
+      i=e+1;
+    }
+    st[k]=L+1;
+    return {st,n:k,mc};
+  };
+  const leadTabs=(ls,le)=>{
+    if(le<=ls||text.charCodeAt(ls)!==9) return 0;
+    let t=1;while(ls+t<le&&text.charCodeAt(ls+t)===9) t++;
+    return t;
+  };
+  const recalc=()=>{
+    const vh=root.clientHeight,vw=root.clientWidth;
+    rangeV=Math.max(0,Hv-vh);rangeSV=Math.max(0,Hs-vh);
+    rangeW=Math.max(0,Wv-vw);rangeSW=Math.max(0,Ws-vw);
+  };
+  const toST=v=>rangeV>0?v*rangeSV/rangeV:0;
+  const fromST=s=>rangeSV>0?s*rangeV/rangeSV:0;
+  const toSL=v=>rangeW>0?v*rangeSW/rangeW:0;
+  const fromSL=s=>rangeSW>0?s*rangeW/rangeSW:0;
+
+  const renderFull=()=>{
+    if(!hl){pre.textContent=text;return;}
+    const a=Math.min(hl.pos,text.length),b=Math.min(text.length,hl.pos+Math.max(1,hl.len));
+    pre.innerHTML=esc(text.slice(0,a))+'<mark>'+esc(text.slice(a,b))+'</mark>'+esc(text.slice(b));
+  };
+  const renderVirtual=()=>{
+    raf=0;
+    const vh=root.clientHeight,vw=root.clientWidth;
+    if(full||!vh||!vw||!starts) return;
+    if(!M) measure();
+    const first=Math.max(0,Math.floor((topV-M.padT)/M.lh));
+    const offY=topV-(M.padT+first*M.lh);
+    const count=Math.max(0,Math.min(N-first,Math.ceil((vh+offY)/M.lh)+1));
+    const leftCol=Math.floor(leftV/M.cw),offX=leftV-leftCol*M.cw;
+    const cols=Math.ceil((vw-gutW)/M.cw)+2;
+    let html='',g='';
+    for(let k=first;k<first+count;k++){
+      const ls=starts[k],le=starts[k+1]-1;
+      const t=leadTabs(ls,le),ind=t*2;
+      let seg;
+      if(leftCol>=ind){const a=ls+t+(leftCol-ind);seg=a<le?text.slice(a,Math.min(le,a+cols)):'';}
+      else{const padn=Math.min(cols,ind-leftCol);seg=' '.repeat(padn)+text.slice(ls+t,Math.min(le,ls+t+cols-padn));}
+      if(hl){
+        const hs=Math.max(hl.pos,ls),he=Math.min(hl.pos+Math.max(1,hl.len),le);
+        if(he>hs){
+          const dc=c=>(c-ls)<t?(c-ls)*2:(c-ls)+t;
+          const a=Math.max(0,dc(hs)-leftCol),b=Math.min(seg.length,dc(he)-leftCol);
+          if(b>a) seg=esc(seg.slice(0,a))+'<mark>'+esc(seg.slice(a,b))+'</mark>'+esc(seg.slice(b));
+          else seg=esc(seg);
+        }else seg=esc(seg);
+      }else seg=esc(seg);
+      html+=seg+'\n';
+      if(GUTTER) g+=(k+1)+'\n';
+    }
+    pre.innerHTML=html;
+    pre.style.transform='translate('+(gutW+M.padL-offX)+'px,'+(-offY)+'px)';
+    if(GUTTER){gutIn.textContent=g;gutIn.style.transform='translateY('+(-offY)+'px)';}
+    if(allSel&&document.activeElement===root){
+      const sel=getSelection(),r=document.createRange();
+      r.selectNodeContents(pre);sel.removeAllRanges();sel.addRange(r);
+    }
+  };
+  const schedule=()=>{if(!raf) raf=requestAnimationFrame(renderVirtual);};
+  const setPos=(tv,lv)=>{
+    recalc();
+    topV=clamp(tv,0,rangeV);leftV=clamp(lv,0,rangeW);
+    root.scrollTop=toST(topV);expST=root.scrollTop;
+    root.scrollLeft=toSL(leftV);expSL=root.scrollLeft;
+    renderVirtual();
+  };
+  const layout=()=>{
+    if(full) return;
+    if(!M) measure();
+    gutW=GUTTER?Math.ceil((String(N).length+1)*M.cw)+14:0;
+    if(GUTTER) gut.style.width=gutW+'px';
+    Hv=N*M.lh+M.padT+M.padB;Hs=Math.min(Hv,MAXPX);
+    Wv=maxCols*M.cw+M.padL+M.padR+gutW;Ws=Math.min(Wv,MAXPX);
+    sizer.style.height=Hs+'px';sizer.style.width=Ws+'px';
+    setPos(topV,leftV);
+  };
+  const setText=(s,known)=>{
+    text=s;hl=null;allSel=false;topV=0;leftV=0;
+    full=FULL_MAX>0&&s.length<=FULL_MAX;
+    root.classList.toggle('is-full',full);
+    if(full){
+      starts=null;N=1;pre.textContent=s;pre.style.transform='';
+      sizer.style.height='1px';sizer.style.width='1px';
+      root.scrollTop=0;root.scrollLeft=0;
+      return;
+    }
+    const r=buildIndex(s,known);
+    starts=r.st;N=r.n;maxCols=r.mc;
+    pre.textContent='';
+    layout();
+  };
+  const clear=()=>{
+    text='';starts=null;N=1;maxCols=0;hl=null;allSel=false;full=true;topV=leftV=0;
+    root.classList.add('is-full');
+    pre.textContent='';gutIn.textContent='';
+    sizer.style.height='1px';sizer.style.width='1px';
+  };
+  const reveal=(pos,len)=>{
+    hl={pos,len:len||1};
+    if(full){
+      renderFull();
+      const mk=pre.querySelector('mark');if(!mk) return;
+      const r=mk.getBoundingClientRect(),c=root.getBoundingClientRect();
+      if(r.top<c.top+4||r.bottom>c.bottom-4) root.scrollTop+=(r.top-c.top)-root.clientHeight/3;
+      if(r.left<c.left+4||r.right>c.right-4) root.scrollLeft+=(r.left-c.left)-root.clientWidth/3;
+      return;
+    }
+    if(!starts) return;
+    if(!M) measure();
+    let lo=0,hi=N-1;
+    while(lo<hi){const mid=(lo+hi+1)>>1;if(starts[mid]<=pos) lo=mid;else hi=mid-1;}
+    const k=lo,ls=starts[k],t=leadTabs(ls,starts[k+1]-1);
+    const col=(pos-ls)<t?(pos-ls)*2:(pos-ls)+t;
+    recalc();
+    const vh=root.clientHeight,vw=root.clientWidth;
+    const y=M.padT+k*M.lh;
+    let nt=topV;
+    if(y<topV+M.lh||y+2*M.lh>topV+vh) nt=Math.max(0,y-vh/3);
+    const x=col*M.cw,span=Math.min(hl.len,60)*M.cw,view=vw-gutW-M.padL-M.padR;
+    let nl=leftV;
+    if(x<leftV||x+span>leftV+view) nl=Math.max(0,x-view/3);
+    setPos(nt,nl);
+  };
+  const clearHighlight=()=>{
+    if(!hl) return;
+    hl=null;
+    if(full) renderFull();else renderVirtual();
+  };
+  const refresh=remeasure=>{
+    if(remeasure) M=null;
+    if(!full) layout();
+  };
+  const selectAll=()=>{
+    const sel=getSelection(),r=document.createRange();
+    r.selectNodeContents(pre);sel.removeAllRanges();sel.addRange(r);
+    allSel=!full;
+  };
+
+  root.addEventListener('scroll',()=>{
+    if(full) return;
+    recalc();
+    const st=root.scrollTop,sl=root.scrollLeft;
+    if(Math.abs(st-expST)>0.5){topV=fromST(st);expST=st;}
+    if(Math.abs(sl-expSL)>0.5){leftV=fromSL(sl);expSL=sl;}
+    schedule();
+  },{passive:true});
+  root.addEventListener('wheel',e=>{
+    if(full||e.ctrlKey||!M) return;
+    const u=e.deltaMode===1?M.lh:e.deltaMode===2?root.clientHeight:1;
+    let dx=e.deltaX*u,dy=e.deltaY*u;
+    if(e.shiftKey&&!dx){dx=dy;dy=0;}
+    if(!((dy&&Hv>Hs)||(dx&&Wv>Ws))) return;           /* native scrolling is fine unless scaled */
+    e.preventDefault();
+    setPos(topV+dy,leftV+dx);
+  },{passive:false});
+  root.addEventListener('keydown',e=>{
+    const ctrl=e.ctrlKey||e.metaKey,k=e.key;
+    if(ctrl&&(k==='a'||k==='A')){e.preventDefault();selectAll();return;}
+    if(full||!M||ctrl&&k!=='Home'&&k!=='End') return;
+    const vh=root.clientHeight;let h=true;
+    switch(k){
+      case 'ArrowDown':setPos(topV+M.lh,leftV);break;
+      case 'ArrowUp':setPos(topV-M.lh,leftV);break;
+      case 'PageDown':setPos(topV+vh-M.lh,leftV);break;
+      case 'PageUp':setPos(topV-vh+M.lh,leftV);break;
+      case 'ArrowRight':setPos(topV,leftV+M.cw*4);break;
+      case 'ArrowLeft':setPos(topV,leftV-M.cw*4);break;
+      case 'Home':ctrl?setPos(0,0):setPos(topV,0);break;
+      case 'End':ctrl?setPos(Hv,0):setPos(topV,Wv);break;
+      default:h=false;
+    }
+    if(h) e.preventDefault();
+  });
+  root.addEventListener('mousedown',()=>{allSel=false;});
+  root.addEventListener('copy',e=>{
+    if(allSel&&!full&&e.clipboardData){e.clipboardData.setData('text/plain',text);e.preventDefault();}
+  });
+  if(typeof ResizeObserver!=='undefined') new ResizeObserver(()=>{if(!full) layout();}).observe(root);
+  root.__vv={info:()=>({N,maxCols,topV,leftV,full,Hv,Hs,Wv,Ws,len:text.length,first:Math.max(0,Math.floor((topV-12)/(M?M.lh:24)))})};
+  return {setText,clear,reveal,clearHighlight,refresh,selectAll,get length(){return text.length;}};
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   4. THEME TOGGLE
+   ═══════════════════════════════════════════════════════════════ */
+(()=>{
+  const html=document.documentElement;
+  const btn=document.getElementById('theme-btn');
+  const icons={
+    sun:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>',
+    moon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+  };
+  let mode=html.getAttribute('data-theme')||'light';
+  const apply=()=>{
+    html.setAttribute('data-theme',mode);
+    btn.innerHTML=mode==='dark'?icons.sun:icons.moon;
+    btn.setAttribute('aria-label',mode==='dark'?'Switch to light mode':'Switch to dark mode');
+    btn.title=mode==='dark'?'Light mode':'Dark mode';
+  };
+  btn.addEventListener('click',()=>{
+    mode=mode==='dark'?'light':'dark';
+    try{localStorage.setItem('json-theme',mode);}catch(_){}
+    apply();
+  });
+  apply();
+})();
+
+/* ═══════════════════════════════════════════════════════════════
+   5. MAIN APP
+   ═══════════════════════════════════════════════════════════════ */
+(()=>{
+  'use strict';
+  /* ── Tuning (performance switches only — none of these cap what you can open) ── */
+  const SYNC_THRESHOLD=100_000;     /* below this: format on the main thread (no Worker round-trip)  */
+  const VIEWER_THRESHOLD=2_000_000; /* input above this is shown in the fast read-only viewer        */
+  const FULL_RENDER=500_000;        /* output up to this is rendered natively (normal selection)     */
+  const TREE_PAGE=200;              /* tree children added at a time (auto-loads while you scroll)   */
+  const LEAF_PREVIEW=10_000;        /* very long string values start collapsed in the tree           */
+
+  /* ── DOM refs ─────────────────────────────────────────────── */
+  const $=id=>document.getElementById(id);
+  const metaIn=$('meta-input'),metaOut=$('meta-output'),msgBox=$('msg-box'),spinner=$('w-spinner');
+  const linesEl=$('lines-text'),bytesEl=$('bytes-text'),fileIn=$('file-in'),dropZone=$('drop-zone');
+  const indentSelect=$('indent-select'),treeViewEl=$('tree-view'),treeShell=$('tree-shell');
+  const outEdShell=$('out-ed-shell');
+  const viewRawBtn=$('view-raw'),viewTreeBtn=$('view-tree');
+  const searchBar=$('search-bar'),searchInput=$('search-input'),searchRegexBtn=$('search-regex');
+  const searchCount=$('search-count'),searchPrev=$('search-prev'),searchNext=$('search-next'),searchClose=$('search-close');
+  const taIn=$('json-input'),taWrap=$('ta-wrap'),gutterWrap=$('in-gutter-wrap'),gutter=$('in-gutter');
+  const inVVEl=$('in-vv');
+  const outVV=createViewer($('out-vv'),{fullMax:FULL_RENDER});
+  const inVV=createViewer(inVVEl,{gutter:true});
+
+  /* ── State ────────────────────────────────────────────────── */
+  let indent=2,lastMode='beautify',outputMode='raw',debTimer=null,searchTimer=null;
+  let pendingId=0,lastFormatted='';
+  let parsed,parsedOk=false;              /* lazily parsed for tree view */
+  let treeBuilt=false,rootMeta=null,treeHlRow=null;
+  let big=null,srcToken=0;                /* big = {file|raw} while the input is shown in the viewer */
+  let inLines=1;
+  let searchOpen=false,useRegex=false;
+  const mPos=new U32List(),mLen=new U32List();
+  let rawCur=0,rawDone=true,rawJob=0;
+  const tOff=new U32List(),tLen=new U32List(),tData=new U32List();
+  let treeCur=0,treeDone=true,treeJob=0;
+
+  const fmt=n=>Number(n).toLocaleString();
+  const unitOf=ind=>typeof ind==='number'?' '.repeat(ind):ind;
+  const hasText=s=>/\S/.test(s);
+
+  /* ── Messages ─────────────────────────────────────────────── */
+  const setMsg=(title,body,state='idle')=>{
+    msgBox.dataset.state=state;
+    msgBox.textContent='';
+    const s=document.createElement('strong'),p=document.createElement('p');
+    s.textContent=title;p.textContent=body;p.title=body;
+    msgBox.append(s,p);
+  };
+
+  /* ── Worker management ───────────────────────────────────────
+     Only one job runs at a time. If a new job arrives while one
+     is running, the Worker is terminated and restarted, so stale
+     work is cancelled instead of queued.                        */
+  let w=null,busy=false,workerToken=0;
+  const startWorker=()=>{
+    if(!WORKER_URL){w=null;return;}
+    try{w=new Worker(WORKER_URL);}catch(_){w=null;return;}
+    workerToken=0;busy=false;
+    w.onmessage=onWorkerMsg;
+    w.onerror=e=>{
+      busy=false;spinner.classList.remove('active');
+      setMsg('Worker error',(e&&e.message)||'Background processing failed.','err');
+    };
+  };
+  const restartWorker=()=>{if(w) w.terminate();startWorker();};
+  const post=msg=>{busy=true;spinner.classList.add('active');w.postMessage(msg);};
+  startWorker();
+
+  /* Decode transferred chunks in slices so the page stays responsive */
+  const decodeChunks=async d=>{
+    if(d.lone||typeof TextDecoder==='undefined') return CORE.toText(d);
+    const dec=new TextDecoder('utf-16le'),parts=[],ch=d.chunks;
+    for(let k=0;k<ch.length;k++){
+      parts.push(dec.decode(ch[k],{stream:k<ch.length-1}));
+      ch[k]=null;
+      if(k%8===7) await new Promise(r=>setTimeout(r,0));
+    }
+    return parts.join('');
+  };
+  function onWorkerMsg(ev){
+    const d=ev.data;
+    busy=false;
+    if(d.id!==pendingId) return;
+    if(!d.ok){spinner.classList.remove('active');applyError(d.message,d.pos);return;}
+    decodeChunks(d).then(text=>{
+      if(d.id!==pendingId) return;
+      spinner.classList.remove('active');
+      applyResult(d.mode,text,d.lines,d.bytes,d.ms);
+    });
+  }
+
+  /* ── Input gutter for the editable textarea (virtualised) ──── */
+  let mCache=new WeakMap();
+  const metrics=el=>{
+    let m=mCache.get(el);if(m) return m;
+    const cs=getComputedStyle(el);
+    const fs=parseFloat(cs.fontSize)||14;
+    let lh=parseFloat(cs.lineHeight);if(!lh||cs.lineHeight==='normal') lh=fs*1.65;
+    m={lh,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0};
+    mCache.set(el,m);return m;
+  };
+  const resetMetrics=()=>{mCache=new WeakMap();outVV.refresh(true);inVV.refresh(true);};
+  /* Real rendered line height (browsers round line boxes slightly) */
+  const effLh=(el,lines)=>{
+    const m=metrics(el);
+    if(lines>50&&el.scrollHeight>el.clientHeight+1) return (el.scrollHeight-m.padT-m.padB)/lines;
+    return m.lh;
+  };
+  let gutterRaf=0;
+  const renderGutter=()=>{
+    gutterRaf=0;
+    const m=metrics(taIn),lh=effLh(taIn,inLines),top=taIn.scrollTop,h=taIn.clientHeight||600;
+    const first=Math.max(0,Math.floor((top-m.padT)/lh));
+    const last=Math.min(inLines,first+Math.ceil(h/lh)+2);
+    let s='';for(let k=first+1;k<=last;k++) s+=k+'\n';
+    gutter.textContent=s;
+    gutter.style.lineHeight=lh+'px';
+    gutter.style.transform='translateY('+(m.padT+first*lh-top)+'px)';
+    gutterWrap.style.minWidth='calc('+(String(inLines).length+1)+'ch + 14px)';
+  };
+  const scheduleGutter=()=>{if(!gutterRaf) gutterRaf=requestAnimationFrame(renderGutter);};
+  const recountInput=()=>{inLines=CORE.countLines(taIn.value);scheduleGutter();};
+
+  /* ── Input helpers ────────────────────────────────────────── */
+  const setInputValue=text=>{
+    taIn.value=text;
+    taIn.scrollTop=0;taIn.scrollLeft=0;
+    metaIn.textContent=fmt(text.length)+' chars';
+    recountInput();
+  };
+  const exitBig=()=>{
+    if(!big) return;
+    big=null;srcToken++;
+    inVV.clear();
+    inVVEl.hidden=true;taWrap.hidden=false;
+    if(w&&!busy) w.postMessage({op:'clear'});
+    scheduleGutter();
+  };
+  const bigMeta=len=>{metaIn.textContent=fmt(len)+' chars · large input (read-only view; Clear to edit)';};
+  const enterBig=(src,name)=>{
+    big={...src,name};srcToken++;
+    const me=big;
+    taWrap.hidden=true;inVVEl.hidden=false;
+    inVV.clear();
+    if(src.raw!==undefined){inVV.setText(src.raw);bigMeta(src.raw.length);}
+    else{
+      metaIn.textContent='Reading '+name+'…';
+      src.file.text().then(t=>{
+        if(big!==me) return;
+        me.raw=t;inVV.setText(t);bigMeta(t.length);
+      },e=>{if(big===me) setMsg('Upload failed',(e&&e.message)||'Unable to read this file.','err');});
+    }
+  };
+
+  /* ── Result / error ───────────────────────────────────────── */
+  const clearOutput=()=>{
+    rawJob++;treeJob++;
+    lastFormatted='';parsed=undefined;parsedOk=false;
+    outVV.clear();
+    treeViewEl.textContent='';treeBuilt=false;rootMeta=null;treeHlRow=null;metas.length=0;longs.length=0;
+    mPos.clear();mLen.clear();tOff.clear();tLen.clear();tData.clear();rawCur=0;treeCur=0;rawDone=true;treeDone=true;
+    metaOut.textContent='0 chars';linesEl.textContent='0';bytesEl.textContent='0';
+    updateCount();
+  };
+  function applyResult(mode,formatted,lines,bytes,ms){
+    clearOutput();
+    lastFormatted=formatted;
+    outVV.setText(formatted,lines);
+    metaOut.textContent=fmt(formatted.length)+' chars';
+    linesEl.textContent=fmt(lines);
+    bytesEl.textContent=fmt(bytes);
+    const t=ms!=null?' ('+(ms<10?ms.toFixed(1):Math.round(ms))+' ms)':'';
+    setMsg(mode==='beautify'?'Beautified':'Minified',
+      (mode==='beautify'
+        ?'Formatted with '+(typeof indent==='number'?indent+' spaces':'tabs')+'.'
+        :'All unnecessary whitespace removed.')+t,'ok');
+    if(outputMode==='tree') buildTreeAsync();
+    else if(searchOpen&&searchInput.value) runSearch(false);
+  }
+  function applyError(message,pos){
+    clearOutput();
+    setMsg('Error',message,'err');
+    if(big&&typeof pos==='number'&&inVV.length) inVV.reveal(pos,1);   /* jump to the error in the big input */
+  }
+
+  /* ── Dispatch ─────────────────────────────────────────────── */
+  const runSync=(raw,mode,unit,id)=>{
+    const t0=performance.now();
+    try{
+      const r=CORE.reformat(raw,unit);
+      const text=CORE.toText(r);
+      if(id!==pendingId) return;
+      applyResult(mode,text,r.lines,r.bytes,performance.now()-t0);
+    }catch(e){
+      if(id!==pendingId) return;
+      applyError(CORE.fmtError(e,raw),e&&e.pos);
+    }
+  };
+  const dispatch=mode=>{
+    clearTimeout(debTimer);
+    const id=++pendingId;
+    lastMode=mode;
+    const unit=mode==='minify'?'':unitOf(indent);
+    if(big){
+      if(!w){                                   /* no Worker available: main-thread fallback */
+        spinner.classList.add('active');
+        const b=big;
+        (b.raw!==undefined?Promise.resolve(b.raw):b.file.text()).then(t=>{
+          if(id!==pendingId||big!==b) return;
+          b.raw=t;
+          spinner.classList.remove('active');
+          runSync(t,mode,unit,id);
+        },e=>{spinner.classList.remove('active');applyError(e.message||'Unable to read file.');});
+        return;
+      }
+      if(busy) restartWorker();
+      const msg={id,mode,unit};
+      if(workerToken!==srcToken){               /* send the source once; the Worker caches it */
+        if(big.file) msg.file=big.file;else msg.raw=big.raw;
+        workerToken=srcToken;
+      }
+      if(lastFormatted.length>20_000_000) clearOutput();  /* free the old huge output before building a new one */
+      setMsg('Working','Formatting '+(big.name||'input')+' in the background…');
+      post(msg);
+      return;
+    }
+    const raw=taIn.value;
+    if(!hasText(raw)){setMsg('Empty','Paste JSON first.','err');return;}
+    if(raw.length<SYNC_THRESHOLD||!w){runSync(raw,mode,unit,id);return;}
+    if(busy) restartWorker();
+    workerToken=-1;                            /* Worker cache now holds typed text, not a big source */
+    setMsg('Working','Formatting '+fmt(raw.length)+' chars in the background…');
+    post({id,mode,unit,raw});
+  };
+  const beautify=()=>dispatch('beautify');
+  const minify  =()=>dispatch('minify');
+
+  /* ── Clear ────────────────────────────────────────────────── */
+  const makeItReady=()=>{
+    clearTimeout(debTimer);pendingId++;
+    if(busy) restartWorker();
+    spinner.classList.remove('active');
+    exitBig();
+    setInputValue('');
+    metaIn.textContent='0 chars';
+    clearOutput();
+    closeSearch();
+    setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');
+    taIn.focus();
+  };
+
+  /* ── Clipboard ────────────────────────────────────────────── */
+  const legacyCopy=text=>{
+    const t=Object.assign(document.createElement('textarea'),{value:text,readOnly:true});
+    Object.assign(t.style,{position:'fixed',top:'-9999px',opacity:'0'});
+    document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);
+  };
+  const copyOut=async()=>{
+    if(!lastFormatted){setMsg('Nothing to copy','Generate output first.','err');return;}
+    try{
+      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(lastFormatted);
+      else legacyCopy(lastFormatted);
+      setMsg('Copied','Output JSON copied to clipboard ('+fmt(lastFormatted.length)+' chars).','ok');
+    }catch(e){setMsg('Copy failed',e.message||'Clipboard access denied.','err');}
+  };
+  const takeText=(text,label)=>{
+    if(text.length>VIEWER_THRESHOLD){
+      clearOutput();enterBig({raw:text},label);
+      dispatch('beautify');
+    }else{
+      exitBig();setInputValue(text);beautify();
+    }
+  };
+  const pasteIn=async()=>{
+    try{
+      if(!(navigator.clipboard&&window.isSecureContext)){setMsg('Paste unavailable','Use Ctrl+V.','err');return;}
+      const text=await navigator.clipboard.readText();
+      if(!text) return;
+      takeText(text,'pasted text');
+    }catch(e){setMsg('Paste failed',e.message||'Clipboard access denied.','err');}
+  };
+
+  /* ── Download ─────────────────────────────────────────────── */
+  const download=()=>{
+    if(!lastFormatted){setMsg('Nothing to download','Generate output first.','err');return;}
+    const url=URL.createObjectURL(new Blob([lastFormatted],{type:'application/json'}));
+    const a=Object.assign(document.createElement('a'),{href:url,download:lastMode==='minify'?'minified.json':'formatted.json'});
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    setMsg('Download started','Your JSON file is being saved.','ok');
+  };
+
+  /* ── File loading ─────────────────────────────────────────── */
+  const loadFile=async file=>{
+    if(!file) return;
+    try{
+      if(file.size>VIEWER_THRESHOLD){
+        pendingId++;clearOutput();
+        enterBig({file},file.name);
+        setMsg('Loading',file.name+' ('+(file.size/1048576).toFixed(1)+' MB) — reading and formatting in the background…');
+        dispatch('beautify');
+        return;
+      }
+      const text=await file.text();
+      exitBig();
+      setInputValue(text);
+      setMsg('File loaded',file.name+' — formatting…');
+      beautify();
+    }catch(e){setMsg('Upload failed',e.message||'Unable to read this file.','err');}
+  };
+
+  /* ═══════════════════════════════════════════════════════════
+     TREE VIEW — lazy parse, children load as you scroll
+     ═══════════════════════════════════════════════════════════ */
+  class RawNum{constructor(s){this.s=s;}}            /* keeps big/exact numbers as written */
+  const REVIVER_SOURCE=(()=>{let ok=false;try{JSON.parse('1',(k,v,c)=>{ok=!!(c&&typeof c.source==='string');return v;});}catch(_){}return ok;})();
+  const NEEDS_RAW=/(?:^|[:,\[])\s*-?(?:\d{16,}|\d+\.\d*0(?!\d)|\d+(?:\.\d+)?[eE])/;
+  const parseForTree=s=>{
+    if(REVIVER_SOURCE&&NEEDS_RAW.test(s))
+      return JSON.parse(s,(k,v,c)=>(typeof v==='number'&&c&&typeof c.source==='string'&&c.source!==String(v))?new RawNum(c.source):v);
+    return JSON.parse(s);
+  };
+  const isContainer=v=>v!==null&&typeof v==='object'&&!(v instanceof RawNum);
+  const CARET='<svg viewBox="0 0 8 8"><path d="M2 1.5 L6 4 L2 6.5 Z"/></svg>';
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const keyText=(key,isArr)=>isArr?'['+key+']':JSON.stringify(key);
+  const leafText=v=>v===null?'null':v instanceof RawNum?v.s:typeof v==='string'?JSON.stringify(v):String(v);
+  const metas=[],longs=[];
+
+  /* Auto-load the next page of children when its button scrolls near the view */
+  const io=('IntersectionObserver' in window)?new IntersectionObserver(entries=>{
+    for(const en of entries){
+      if(!en.isIntersecting) continue;
+      const btn=en.target;io.unobserve(btn);
+      if(!btn.isConnected) continue;
+      const m=metas[Number(btn.dataset.moreId)];
+      if(m&&btn.dataset.dir==='1') extend(m,1);
+    }
+  },{root:treeShell,rootMargin:'800px'}):null;
+
+  const buildNode=(value,key,isArrKey,isLast)=>{
+    const node=document.createElement('div');node.className='tn';
+    const comma=isLast?'':'<span class="json-punct">,</span>';
+    const keyHtml=key===null?''
+      :(isArrKey?'<span class="json-index">['+key+']</span>':'<span class="json-key">'+esc(JSON.stringify(key))+'</span>')
+        +'<span class="json-punct">: </span>';
+    if(!isContainer(value)){
+      const cls=value===null?'json-null':value instanceof RawNum||typeof value==='number'?'json-num':typeof value==='boolean'?'json-bool':'json-str';
+      let txt=leafText(value),extra='';
+      if(txt.length>LEAF_PREVIEW){
+        const id=longs.length;longs.push(txt);
+        extra='<span class="tn-trunc"><button type="button" class="tn-more-btn" data-long-id="'+id+'">show all '+fmt(txt.length)+' chars</button> </span>';
+        txt=txt.slice(0,LEAF_PREVIEW);
+      }
+      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+extra+'<span class="'+cls+'">'+esc(txt)+'</span>'+(extra?'<span class="tn-trunc"> …</span>':'')+comma+'</div>';
+      return node;
+    }
+    const isArr=Array.isArray(value);
+    const keys=isArr?null:Object.keys(value);
+    const count=isArr?value.length:keys.length;
+    const open=isArr?'[':'{',close=isArr?']':'}';
+    if(count===0){
+      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+'<span class="json-punct">'+open+close+'</span>'+comma+'</div>';
+      return node;
+    }
+    const id=metas.length;
+    const summary=isArr?'['+fmt(count)+' item'+(count!==1?'s':'')+']':'{'+fmt(count)+' key'+(count!==1?'s':'')+'}';
+    node.innerHTML=
+      '<div class="tn-row clickable is-closed" data-tn-id="'+id+'" role="treeitem" aria-expanded="false">'+
+        '<span class="tn-toggle">'+CARET+'</span>'+keyHtml+
+        '<span class="json-punct">'+open+'</span><span class="tn-summary"> '+summary+'</span>'+
+      '</div>'+
+      '<div class="tn-children" hidden>'+
+        '<div class="tn-body"></div>'+
+        '<div class="tn-row"><span class="tn-toggle"></span><span class="json-punct">'+close+'</span>'+comma+'</div>'+
+      '</div>';
+    const row=node.firstElementChild,wrap=row.nextElementSibling;
+    const meta={id,value,isArr,keys,count,rendered:false,from:0,to:0,open:false,row,wrap,body:wrap.firstElementChild,prevBtn:null,nextBtn:null,childEls:[]};
+    metas.push(meta);node._meta=meta;
+    return node;
+  };
+  const moreBtn=(meta,dir,n,left)=>{
+    const m=document.createElement('div');m.className='tn-more';
+    m.innerHTML='<button type="button" class="tn-more-btn" data-more-id="'+meta.id+'" data-dir="'+dir+'">Show '+(dir<0?'previous ':'next ')+fmt(n)+' ('+fmt(left)+' '+(dir<0?'above':'remaining')+')</button>';
+    if(dir>0&&io) io.observe(m.firstElementChild);
+    return m;
+  };
+  const buildRange=(meta,from,to)=>{
+    const frag=document.createDocumentFragment();
+    for(let k=from;k<to;k++){
+      const key=meta.isArr?k:meta.keys[k];
+      const el=buildNode(meta.value[key],key,meta.isArr,k===meta.count-1);
+      meta.childEls[k]=el;frag.appendChild(el);
+    }
+    return frag;
+  };
+  const refreshMore=meta=>{
+    if(meta.prevBtn){meta.prevBtn.remove();meta.prevBtn=null;}
+    if(meta.nextBtn){meta.nextBtn.remove();meta.nextBtn=null;}
+    if(meta.from>0){meta.prevBtn=moreBtn(meta,-1,Math.min(TREE_PAGE,meta.from),meta.from);meta.body.prepend(meta.prevBtn);}
+    const left=meta.count-meta.to;
+    if(left>0){meta.nextBtn=moreBtn(meta,1,Math.min(TREE_PAGE,left),left);meta.body.appendChild(meta.nextBtn);}
+  };
+  const renderRange=(meta,from,to)=>{
+    from=Math.max(0,from);to=Math.min(meta.count,to);
+    meta.body.textContent='';meta.childEls=[];meta.prevBtn=meta.nextBtn=null;
+    meta.body.appendChild(buildRange(meta,from,to));
+    meta.from=from;meta.to=to;meta.rendered=true;
+    refreshMore(meta);
+  };
+  function extend(meta,dir){
+    if(dir>0){
+      const to=Math.min(meta.count,meta.to+TREE_PAGE);
+      const frag=buildRange(meta,meta.to,to);
+      if(meta.nextBtn) meta.body.insertBefore(frag,meta.nextBtn);else meta.body.appendChild(frag);
+      meta.to=to;
+    }else{
+      const from=Math.max(0,meta.from-TREE_PAGE);
+      const frag=buildRange(meta,from,meta.from);
+      const first=meta.prevBtn?meta.prevBtn.nextSibling:meta.body.firstChild;
+      meta.body.insertBefore(frag,first);
+      meta.from=from;
+    }
+    refreshMore(meta);
+  }
+  const ensureChild=(meta,idx)=>{
+    if(!meta.rendered) renderRange(meta,0,TREE_PAGE);
+    if(idx>=meta.from&&idx<meta.to) return;
+    if(idx>=meta.to&&idx<meta.to+TREE_PAGE*3){while(idx>=meta.to) extend(meta,1);return;}
+    if(idx<meta.from&&idx>=meta.from-TREE_PAGE*3){while(idx<meta.from) extend(meta,-1);return;}
+    const start=Math.floor(idx/TREE_PAGE)*TREE_PAGE;
+    renderRange(meta,start,start+TREE_PAGE);
+  };
+  const setOpen=(meta,open)=>{
+    if(meta.open===open) return;
+    meta.open=open;
+    if(open&&!meta.rendered) renderRange(meta,0,TREE_PAGE);
+    meta.wrap.hidden=!open;
+    meta.row.classList.toggle('is-open',open);
+    meta.row.classList.toggle('is-closed',!open);
+    meta.row.setAttribute('aria-expanded',String(open));
+  };
+  treeViewEl.addEventListener('click',e=>{
+    const lg=e.target.closest('[data-long-id]');
+    if(lg){
+      const full=longs[Number(lg.dataset.longId)],valEl=lg.parentElement.nextElementSibling;
+      if(full!==undefined&&valEl){valEl.textContent=full;if(valEl.nextElementSibling&&valEl.nextElementSibling.classList.contains('tn-trunc')) valEl.nextElementSibling.remove();lg.parentElement.remove();}
+      return;
+    }
+    const more=e.target.closest('[data-more-id]');
+    if(more){const m=metas[Number(more.dataset.moreId)];if(m) extend(m,Number(more.dataset.dir));return;}
+    const r=e.target.closest('[data-tn-id]');
+    if(r){const m=metas[Number(r.dataset.tnId)];if(m) setOpen(m,!m.open);}
+  });
+  const buildTree=()=>{
+    treeViewEl.textContent='';metas.length=0;longs.length=0;rootMeta=null;treeHlRow=null;treeBuilt=true;
+    if(!lastFormatted) return;
+    if(parsed===undefined){
+      try{parsed=parseForTree(lastFormatted);parsedOk=true;}
+      catch(e){
+        parsedOk=false;
+        treeViewEl.innerHTML='<p class="tree-note">The tree could not be built: '+esc((e&&e.message)||String(e))+'. This usually means the browser ran out of memory for this size. The Raw view still shows everything.</p>';
+        return;
+      }
+    }
+    const rootEl=buildNode(parsed,null,false,true);
+    treeViewEl.appendChild(rootEl);
+    rootMeta=rootEl._meta||null;
+    if(rootMeta) setOpen(rootMeta,true);
+  };
+  const buildTreeAsync=()=>{
+    if(treeBuilt) {if(searchOpen&&searchInput.value) runSearch(false);return;}
+    if(!lastFormatted){treeViewEl.textContent='';return;}
+    spinner.classList.add('active');
+    const id=pendingId,len=lastFormatted.length;
+    if(len>20_000_000) setMsg('Building tree','Parsing '+fmt(len)+' chars. This can take a while and uses a lot of memory…');
+    setTimeout(()=>{                                   /* let the spinner/message paint first */
+      if(id!==pendingId||outputMode!=='tree'){spinner.classList.remove('active');return;}
+      const t0=performance.now();
+      buildTree();
+      spinner.classList.remove('active');
+      if(len>1_000_000) setMsg('Tree view','Built in '+Math.round(performance.now()-t0)+' ms.','ok');
+      if(searchOpen&&searchInput.value) runSearch(false);
+    },len>20_000_000?60:16);
+  };
+  const setViewMode=mode=>{
+    outputMode=mode;
+    const isRaw=mode==='raw';
+    outEdShell.hidden=!isRaw;
+    treeShell.hidden=isRaw;
+    viewRawBtn.setAttribute('aria-pressed',String(isRaw));
+    viewTreeBtn.setAttribute('aria-pressed',String(!isRaw));
+    if(isRaw){outVV.refresh();if(searchOpen&&searchInput.value) runSearch(false);}
+    else buildTreeAsync();
+  };
+
+  /* ═══════════════════════════════════════════════════════════
+     SEARCH — runs in time slices over the FULL output, no match limit
+     ═══════════════════════════════════════════════════════════ */
+  const escRe=q=>q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const makePattern=flags=>{
+    searchInput.classList.remove('bad-regex');
+    const q=searchInput.value;if(!q) return null;
+    try{return new RegExp(useRegex?q:escRe(q),flags);}
+    catch(_){searchInput.classList.add('bad-regex');return false;}
+  };
+  const updateCount=()=>{
+    const isRaw=outputMode==='raw';
+    const total=isRaw?mPos.n:tOff.n;
+    const cur=isRaw?rawCur:treeCur;
+    const done=isRaw?rawDone:treeDone;
+    if(!searchInput.value){searchCount.textContent='';searchCount.className='search-count';searchPrev.disabled=searchNext.disabled=true;return;}
+    if(total===0){
+      searchCount.textContent=done?'No results':'Searching…';
+      searchCount.className=done?'search-count no-results':'search-count';
+      searchPrev.disabled=searchNext.disabled=true;
+    }else{
+      searchCount.textContent=(cur||'–')+' / '+fmt(total)+(done?'':'+');
+      searchCount.className='search-count has-results';
+      searchPrev.disabled=searchNext.disabled=false;
+    }
+  };
+  const runSearchRaw=jump=>{
+    const token=++rawJob;
+    mPos.clear();mLen.clear();rawCur=0;rawDone=false;outVV.clearHighlight();
+    const re=makePattern('gi');
+    if(!re||!lastFormatted){rawDone=true;updateCount();return;}
+    const s=lastFormatted,L=s.length,CHUNK=4_000_000;
+    const OVER=useRegex?2000:searchInput.value.length;
+    let a=0,piece=null,b=0,pStart=0,jumped=false;
+    const step=()=>{
+      if(token!==rawJob) return;
+      const t0=performance.now();
+      while(a<L){
+        if(piece===null){b=Math.min(L,a+CHUNK);piece=s.slice(a,Math.min(L,b+OVER));pStart=a;re.lastIndex=0;}
+        const lim=b-pStart;
+        let m,cnt=0,paused=false;
+        while((m=re.exec(piece))!==null){
+          cnt++;
+          if(m[0].length===0){re.lastIndex++;}
+          else{
+            if(m.index>=lim&&b<L) break;                 /* belongs to the next chunk */
+            mPos.push(pStart+m.index);mLen.push(m[0].length);
+            if(jump&&!jumped){jumped=true;rawCur=1;goRaw(0);}
+          }
+          if((cnt&4095)===0&&performance.now()-t0>25){paused=true;break;}
+        }
+        if(paused){updateCount();setTimeout(step,0);return;}
+        a=b;piece=null;
+        if(performance.now()-t0>25){updateCount();setTimeout(step,0);return;}
+      }
+      rawDone=true;updateCount();
+    };
+    step();
+  };
+  const goRaw=k=>{outVV.reveal(mPos.a[k],mLen.a[k]);};
+
+  /* Tree search: iterative walk over the parsed data, time-sliced, paths stored compactly */
+  const runSearchTree=jump=>{
+    const token=++treeJob;
+    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
+    tOff.clear();tLen.clear();tData.clear();treeCur=0;treeDone=false;
+    const re=makePattern('i');
+    if(!re||!parsedOk||!isContainer(parsed)){treeDone=true;updateCount();return;}
+    const nodes=[parsed],keysS=[Array.isArray(parsed)?null:Object.keys(parsed)],idx=[0];
+    let jumped=false;
+    const step=()=>{
+      if(token!==treeJob) return;
+      const t0=performance.now();let c=0;
+      while(nodes.length){
+        const d=nodes.length-1,node=nodes[d],keys=keysS[d],i=idx[d];
+        const len=keys?keys.length:node.length;
+        if(i>=len){nodes.pop();keysS.pop();idx.pop();continue;}
+        idx[d]=i+1;
+        const key=keys?keys[i]:i,v=node[key],cont=isContainer(v);
+        const t=keyText(key,!keys)+': '+(cont?(Array.isArray(v)?'[':'{'):leafText(v));
+        if(re.test(t)){
+          tOff.push(tData.n);tLen.push(d+1);
+          for(let q=0;q<=d;q++) tData.push(idx[q]-1);
+          if(jump&&!jumped){jumped=true;treeCur=1;goTree(0);}
+        }
+        if(cont){nodes.push(v);keysS.push(Array.isArray(v)?null:Object.keys(v));idx.push(0);}
+        if((++c&1023)===0&&performance.now()-t0>25){updateCount();setTimeout(step,0);return;}
+      }
+      treeDone=true;updateCount();
+    };
+    step();
+  };
+  const goTree=k=>{
+    if(k<0||k>=tOff.n||!rootMeta) return;
+    const off=tOff.a[k],n=tLen.a[k];
+    let meta=rootMeta,row=null;
+    for(let d=0;d<n;d++){
+      const idx=tData.a[off+d];
+      setOpen(meta,true);
+      ensureChild(meta,idx);
+      const el=meta.childEls[idx];if(!el) return;
+      if(d===n-1) row=el.firstElementChild;
+      else{meta=el._meta;if(!meta) return;}
+    }
+    if(treeHlRow) treeHlRow.classList.remove('tree-sh','active');
+    treeHlRow=row;
+    if(row){
+      row.classList.add('tree-sh','active');
+      /* scroll only the tree pane (scrollIntoView could also scroll the whole page) */
+      const r=row.getBoundingClientRect(),c=treeShell.getBoundingClientRect();
+      if(r.top<c.top+4||r.bottom>c.bottom-4) treeShell.scrollTop+=(r.top-c.top)-treeShell.clientHeight/3;
+      if(r.left<c.left+4||r.right>c.right-4) treeShell.scrollLeft+=(r.left-c.left)-treeShell.clientWidth/3;
+    }
+  };
+  const runSearch=(jump=true)=>{
+    clearTimeout(searchTimer);searchTimer=null;
+    if(outputMode==='raw') runSearchRaw(jump);
+    else if(treeBuilt) runSearchTree(jump);
+    else updateCount();
+  };
+  const navSearch=dir=>{
+    if(searchTimer) runSearch(true);                 /* flush a pending debounced search */
+    if(outputMode==='raw'){
+      const total=mPos.n;if(!total) return;
+      rawCur=rawCur+dir;if(rawCur>total) rawCur=1;if(rawCur<1) rawCur=total;
+      goRaw(rawCur-1);
+    }else{
+      const total=tOff.n;if(!total) return;
+      treeCur=treeCur+dir;if(treeCur>total) treeCur=1;if(treeCur<1) treeCur=total;
+      goTree(treeCur-1);
+    }
+    updateCount();
+  };
+  const openSearch=()=>{
+    searchOpen=true;
+    searchBar.removeAttribute('hidden');
+    searchInput.focus();searchInput.select();
+    if(searchInput.value) runSearch(true);
+  };
+  function closeSearch(){
+    if(!searchOpen) return;
+    clearTimeout(searchTimer);searchTimer=null;
+    searchOpen=false;rawJob++;treeJob++;
+    mPos.clear();mLen.clear();tOff.clear();tLen.clear();tData.clear();rawCur=0;treeCur=0;rawDone=true;treeDone=true;
+    searchInput.value='';searchBar.setAttribute('hidden','');
+    searchCount.textContent='';searchCount.className='search-count';
+    searchPrev.disabled=searchNext.disabled=true;
+    outVV.clearHighlight();
+    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     EVENTS
+     ═══════════════════════════════════════════════════════════ */
+  taIn.addEventListener('input',()=>{
+    const val=taIn.value;
+    metaIn.textContent=fmt(val.length)+' chars';
+    recountInput();
+    clearTimeout(debTimer);
+    if(!hasText(val)){pendingId++;clearOutput();setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');return;}
+    debTimer=setTimeout(beautify,300+Math.round(val.length/2000));   /* wait a little longer for bigger text */
+  });
+  taIn.addEventListener('scroll',scheduleGutter,{passive:true});
+  taIn.addEventListener('paste',e=>{
+    const text=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(!text||text.length<=VIEWER_THRESHOLD) return;         /* normal paste */
+    e.preventDefault();
+    const v=taIn.value,a=taIn.selectionStart,b=taIn.selectionEnd;
+    takeText(v.slice(0,a)+text+v.slice(b),'pasted text');
+  });
+  /* Paste anywhere on the page (for example while the big read-only view is focused) */
+  document.addEventListener('paste',e=>{
+    const t=e.target;
+    if(t&&(t.tagName==='TEXTAREA'||t.tagName==='INPUT')) return;
+    const text=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(!text) return;
+    e.preventDefault();
+    takeText(text,'pasted text');
+  });
+  taIn.addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||e.ctrlKey||e.metaKey||e.altKey||taIn.readOnly) return;
+    e.preventDefault();
+    /* insertText keeps the undo history; fallback for older browsers */
+    if(!document.execCommand||!document.execCommand('insertText',false,'  ')){
+      taIn.setRangeText('  ',taIn.selectionStart,taIn.selectionEnd,'end');
+      taIn.dispatchEvent(new Event('input'));
+    }
+  });
+
+  indentSelect.addEventListener('change',()=>{
+    const v=indentSelect.value;
+    indent=v==='tab'?'\t':Number(v);
+    if(lastFormatted&&lastMode==='beautify') beautify();
+  });
+
+  $('btn-beautify').addEventListener('click',beautify);
+  $('btn-minify').addEventListener('click',minify);
+  $('btn-clear').addEventListener('click',makeItReady);
+  $('btn-copy').addEventListener('click',copyOut);
+  $('btn-copy-icon').addEventListener('click',copyOut);
+  $('btn-paste-icon').addEventListener('click',pasteIn);
+  $('btn-download').addEventListener('click',download);
+  $('btn-sample').addEventListener('click',()=>{
+    const sample={
+      app:'JSON Beautifier',version:'4.0.0',
+      features:['beautify','minify','validate','copy','download','dark-mode','search','tree'],
+      hosting:{platform:'GitHub',static:true},
+      keyboard:{beautify:'Ctrl+Enter',minify:'Ctrl+M',find:'Ctrl+F',clear:'Ctrl+Shift+X'}
+    };
+    exitBig();setInputValue(JSON.stringify(sample));beautify();
+  });
+  viewRawBtn.addEventListener('click',()=>setViewMode('raw'));
+  viewTreeBtn.addEventListener('click',()=>setViewMode('tree'));
+  $('btn-upload').addEventListener('click',()=>fileIn.click());
+  fileIn.addEventListener('change',ev=>{loadFile(ev.target.files[0]);fileIn.value='';});
+
+  searchInput.addEventListener('input',()=>{
+    clearTimeout(searchTimer);
+    const delay=lastFormatted.length>2_000_000?250:lastFormatted.length>200_000?80:0;
+    if(delay===0) runSearch(true);
+    else searchTimer=setTimeout(()=>runSearch(true),delay);
+  });
+  searchInput.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!(e.ctrlKey||e.metaKey)){e.preventDefault();navSearch(e.shiftKey?-1:1);}
+  });
+  searchRegexBtn.addEventListener('click',()=>{
+    useRegex=!useRegex;
+    searchRegexBtn.setAttribute('aria-pressed',String(useRegex));
+    runSearch(true);
+  });
+  searchPrev.addEventListener('click',()=>navSearch(-1));
+  searchNext.addEventListener('click',()=>navSearch(1));
+  searchClose.addEventListener('click',closeSearch);
+
+  dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.style.outline='2px dashed var(--color-primary)';});
+  dropZone.addEventListener('dragleave',()=>{dropZone.style.outline='';});
+  dropZone.addEventListener('drop',e=>{
+    e.preventDefault();dropZone.style.outline='';
+    const f=e.dataTransfer.files[0];if(f) loadFile(f);
+  });
+
+  /* Single global shortcut handler (no duplicate handler on the textarea) */
+  document.addEventListener('keydown',e=>{
+    const ctrl=e.ctrlKey||e.metaKey,k=(e.key||'').toLowerCase();
+    if(ctrl&&!e.shiftKey&&k==='f')            {e.preventDefault();openSearch();return;}
+    if(searchOpen&&e.key==='F3')              {e.preventDefault();navSearch(e.shiftKey?-1:1);return;}
+    if(searchOpen&&e.key==='Escape')          {e.preventDefault();closeSearch();return;}
+    if(ctrl&&e.key==='Enter')                 {e.preventDefault();beautify();return;}
+    if(ctrl&&!e.shiftKey&&k==='m')            {e.preventDefault();minify();return;}
+    if(ctrl&&e.shiftKey&&k==='c')             {e.preventDefault();copyOut();return;}
+    if(ctrl&&e.shiftKey&&k==='x')             {e.preventDefault();makeItReady();return;}
+  });
+
+  window.addEventListener('resize',()=>{resetMetrics();scheduleGutter();});
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{resetMetrics();scheduleGutter();});
+
+  /* ── Initial state ────────────────────────────────────────── */
+  setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');
+  recountInput();
+  setTimeout(()=>taIn.focus(),50);
+})();
+</script>
+</body>
+</html>
