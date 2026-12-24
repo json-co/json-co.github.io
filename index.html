@@ -10,12 +10,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="https://upload.wikimedia.org/wikipedia/commons/c/c9/JSON_vector_logo.svg">
   <link rel="alternate icon" href="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/JSON_vector_logo.svg/160px-JSON_vector_logo.svg.png">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/9.10.4/jsoneditor.min.css" />
   <!-- Anti-FOUC theme -->
   <script>
     (() => {
       const saved = (() => { try { return localStorage.getItem('json-theme'); } catch { return null; } })();
-      const dark   = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark  = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.setAttribute('data-theme', saved || (dark ? 'dark' : 'light'));
     })();
   </script>
@@ -101,15 +100,13 @@
     /* ── Utilities ────────────────────────────────────────────── */
     .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border-width:0; }
     .wrap { max-width:1710px; margin-inline:auto; padding-inline:1rem; }
-    /* ── Top bar — backdrop-filter removed; a solid surface colour +
-       border is visually equivalent and costs nothing on the GPU.   */
+    /* ── Top bar ──────────────────────────────────────────────── */
     .topbar {
       position:sticky; top:0; z-index:80;
       background:var(--color-surface);
       border-bottom:1px solid var(--color-border);
       box-shadow:var(--shadow-sm);
     }
-    [data-theme="dark"] .topbar { background:var(--color-surface); }
     .topbar-inner { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); padding-block:var(--space-3); min-height:4.5rem; }
     .header-brand { display:flex; align-items:center; gap:.75rem; text-decoration:none; color:inherit; min-width:0; }
     .brand-logo-wrap { display:grid; place-items:center; flex:none; }
@@ -130,14 +127,12 @@
     /* ── Main layout ──────────────────────────────────────────── */
     main { padding-top:var(--space-4); padding-bottom:var(--space-4); }
     .workspace { display:grid; gap:var(--space-4); }
-    /* backdrop-filter removed from panel for the same reason */
     .panel {
       background:var(--color-surface);
       border:1px solid var(--color-border);
       border-radius:var(--radius-xl); box-shadow:var(--shadow-md);
       overflow:clip; min-width:0;
     }
-    [data-theme="dark"] .panel { background:var(--color-surface); }
     .panel-body { padding:var(--space-5); display:grid; gap:var(--space-2); padding-bottom:var(--space-2); }
     /* ── Toolbar / Buttons ────────────────────────────────────── */
     .toolbar { display:flex; flex-wrap:wrap; gap:var(--space-3); justify-content:space-between; align-items:center; }
@@ -158,7 +153,7 @@
     .ed-wrap  { display:grid; gap:var(--space-2); min-width:0; }
     .ed-topbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
     .ed-topbar label { font-size:var(--text-sm); font-weight:700; font-family:var(--font-display); }
-    .ed-meta { font-size:var(--text-xs); color:var(--color-text-muted); }
+    .ed-meta { font-size:var(--text-xs); color:var(--color-text-muted); white-space:nowrap; }
     .ed-shell {
       position:relative; border:1px solid var(--color-border);
       border-radius:var(--radius-lg); overflow:hidden;
@@ -175,10 +170,10 @@
       border:none; cursor:pointer;
       transition:color var(--trans), background var(--trans);
     }
-    .pane-btn:hover { color:var(--color-primary);}
+    .pane-btn:hover { color:var(--color-primary); }
     /* ── Message box ──────────────────────────────────────────── */
     .msg-row  { display:flex; align-items:center; gap:var(--space-2); }
-    .msg-box  { display:flex; align-items:center; gap:var(--space-2); flex:1; transition:color var(--trans); }
+    .msg-box  { display:flex; align-items:center; gap:var(--space-2); flex:1; min-width:0; transition:color var(--trans); }
     .msg-box[data-state="ok"]  { color:var(--color-success); }
     .msg-box[data-state="err"] { color:var(--color-error); }
     .msg-box strong { font-size:var(--text-xs); white-space:nowrap; }
@@ -233,7 +228,8 @@
       min-height:calc(100vh - 270px); height:calc(100vh - 270px);
     }
     .tree-view { padding:var(--space-3) var(--space-4) var(--space-3) var(--space-5); font-family:var(--font-mono); font-size:.92rem; min-width:max-content; }
-    .tn { display:block; contain:layout style;}
+    .tree-note { font-family:var(--font-body); font-size:var(--text-xs); color:var(--color-text-muted); }
+    .tn { display:block; contain:layout style; }
     .tn-row { display:flex; align-items:center; gap:.25em; padding:.06em 3px; border-radius:var(--radius-sm); margin:0 -3px; white-space:nowrap; }
     .tn-row:hover { background:var(--color-surface-offset); }
     .tn-row.clickable { cursor:pointer; }
@@ -242,13 +238,15 @@
     .tn-row.clickable:hover .tn-toggle { color:var(--color-primary); }
     .tn-row.is-open   .tn-toggle svg { transform:rotate(90deg); }
     .tn-row.is-closed .tn-toggle svg { transform:rotate(0deg); }
-    .tn-children { overflow:hidden; transform-origin:top; transition:transform 180ms ease; will-change:transform; }
-    /* .tn-children.collapsed — height/transform managed by JS doToggle */
-    .tn-inner {}
+    .tn-children[hidden] { display:none; }
     .tn-body { padding-left:1.35rem; position:relative; padding-right:1.5px; }
     .tn-body::before { content:""; position:absolute; left:.52rem; top:0; bottom:.4rem; width:1px; background:var(--color-divider); border-radius:1px; }
     .tn-summary { display:none; color:var(--color-text-faint); font-style:italic; font-size:.86em; }
     .tn-row.is-closed .tn-summary { display:inline; }
+    .tn-more { padding:.15em 0 .15em 1.3rem; }
+    .tn-more-btn { font-family:var(--font-body); font-size:.78rem; color:var(--color-primary); padding:.05em .7em; border:1px dashed var(--color-border); border-radius:var(--radius-sm); }
+    .tn-more-btn:hover { background:var(--color-surface-offset); }
+    .tn-trunc { color:var(--color-text-faint); font-style:italic; font-size:.86em; }
     .json-index { color:var(--color-primary); font-weight:600; font-size:.86em; }
     .json-key  { color:#0a6a70; font-weight:600; } .json-str  { color:#b45309; }
     .json-num  { color:#7c3aed; } .json-bool { color:#1d4ed8; }
@@ -256,15 +254,13 @@
     [data-theme="dark"] .json-key  { color:#5dbcc4; } [data-theme="dark"] .json-str  { color:#f59e0b; }
     [data-theme="dark"] .json-num  { color:#a78bfa; } [data-theme="dark"] .json-bool { color:#60a5fa; }
     [data-theme="dark"] .json-null { color:#de79b8; } [data-theme="dark"] .json-punct{ color:#ada8a0; }
-    .tn-row.tree-sh        { background:rgba(234,179,8,.18); border-radius:var(--radius-sm); }
-    .tn-row.tree-sh.active { background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.65); margin: 1px 1px -1px -3px}
-    [data-theme="dark"] .tn-row.tree-sh        { background:rgba(234,179,8,.1); }
+    .tn-row.tree-sh.active { background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.65); }
     [data-theme="dark"] .tn-row.tree-sh.active { background:rgba(234,179,8,.3); }
     /* ── Search overlay ──────────────────────────────────────── */
     .out-shells { position:relative; }
     .search-overlay {
       position:absolute; top:0; right:0; z-index:30;
-      display:flex; align-items:center;;
+      display:flex; align-items:center;
       padding:.3rem var(--space-3); min-height:2.2rem;
       background:var(--color-surface-2); border:1px solid var(--color-border);
       border-radius:var(--radius-lg);
@@ -276,7 +272,7 @@
     .search-input {
       flex:1; border:none; background:transparent;
       font-family:var(--font-mono); font-size:.8rem; line-height:1.4;
-      color:var(--color-text); min-width:0; padding:4px 0; padding-left: 6px;
+      color:var(--color-text); min-width:0; padding:4px 0; padding-left:6px;
       caret-color:var(--color-primary);
     }
     .search-input:focus { outline:none; }
@@ -309,61 +305,6 @@
     ::-webkit-scrollbar-thumb:hover { background:var(--color-text-faint); }
     ::-webkit-scrollbar-corner { background:transparent; }
     html { scrollbar-width:thin; scrollbar-color:var(--color-divider) transparent; }
-    /* ═══════════════════════════════════════════════════════════
-       Shared Ace-pane rules (.ace-pane on both #in-je-wrap and
-       #out-je-wrap).  Using a single class halves the rule-set
-       compared to per-ID selectors.
-    ═══════════════════════════════════════════════════════════ */
-    .ace-pane { position:absolute; inset:0; }
-    .ace-pane .jsoneditor,
-    .ace-pane .jsoneditor-outer { border:none !important; height:100% !important; border-radius:0 !important; }
-    .ace-pane .jsoneditor-menu,
-    .ace-pane .jsoneditor-statusbar,
-    .ace-pane .jsoneditor-navigation-bar,
-    .ace-pane .jsoneditor-modes,
-    .ace-pane .jsoneditor-search { display:none !important; }
-    .ace-pane .jsoneditor-code { height:100% !important; padding:0 !important; }
-    .ace-pane .ace_editor { font-family:var(--font-mono) !important; font-size:.92rem !important; line-height:1.65 !important; background:transparent !important; }
-    .ace-pane .ace_scroller { background:var(--color-surface-2) !important; }
-    .ace-pane .ace_content, .ace-pane .ace_text-layer { background:transparent !important; color:var(--color-text) !important; }
-    .ace-pane .ace_layer { font-family:var(--font-mono) !important; }
-    .ace-pane .ace_gutter { background:linear-gradient(180deg,var(--color-surface-offset),var(--color-surface)) !important; color:var(--color-text-faint) !important; border-right:1px solid var(--color-border) !important; }
-    .ace-pane .ace_gutter-cell { padding-right:8px !important; font-size:.78rem !important; }
-    .ace-pane .ace_gutter-active-line { background:transparent !important; }
-    .ace-pane .ace_active-line { background:rgba(10,106,112,.04) !important; }
-    .ace-pane .ace_selection   { background:rgba(10,106,112,.18) !important; }
-    .ace-pane .ace_highlight-marker { background:rgba(234,179,8,.35) !important; border-radius:2px; }
-    .ace-pane .ace_selected-word    { border:none; outline:1px solid rgba(94,188,196,.3); }
-    /* JSON tokens — light */
-    .ace-pane .ace_variable                  { color:#0a6a70 !important; font-weight:600 !important; }
-    .ace-pane .ace_string                    { color:#b45309 !important; }
-    .ace-pane .ace_constant.ace_numeric       { color:#7c3aed !important; }
-    .ace-pane .ace_constant.ace_language      { color:#1d4ed8 !important; }
-    .ace-pane .ace_paren, .ace-pane .ace_punctuation, .ace-pane .ace_keyword.ace_operator { color:#69655e !important; }
-    /* JSON tokens — dark */
-    [data-theme="dark"] .ace-pane .ace_scroller { background:var(--color-surface-2) !important; }
-    [data-theme="dark"] .ace-pane .ace_gutter { background:linear-gradient(180deg,#222120,#1c1b19) !important; border-right-color:rgba(255,255,255,.1) !important; }
-    [data-theme="dark"] .ace-pane .ace_text-layer  { color:var(--color-text) !important; }
-    [data-theme="dark"] .ace-pane .ace_active-line { background:rgba(93,188,196,.04) !important; }
-    [data-theme="dark"] .ace-pane .ace_selection   { background:rgba(93,188,196,.15) !important; }
-    [data-theme="dark"] .ace-pane .ace_variable     { color:#5dbcc4 !important; font-weight:600 !important; }
-    [data-theme="dark"] .ace-pane .ace_string       { color:#f59e0b !important; }
-    [data-theme="dark"] .ace-pane .ace_constant.ace_numeric  { color:#a78bfa !important; }
-    [data-theme="dark"] .ace-pane .ace_constant.ace_language { color:#60a5fa !important; }
-    [data-theme="dark"] .ace-pane .ace_paren, [data-theme="dark"] .ace-pane .ace_punctuation, [data-theme="dark"] .ace-pane .ace_keyword.ace_operator { color:#ada8a0 !important; }
-    /* Indent guides */
-    .ace-pane .ace_indent-guide { background:none !important; border-right:1px solid var(--color-border) !important; margin-right:-1px !important; visibility:hidden; }
-    [data-theme="dark"] .ace-pane .ace_indent-guide { border-right-color:rgba(255,255,255,.07) !important; }
-    /* Scrollbar */
-    .ace-pane .ace_scrollbar { transition:opacity .2s; background:transparent !important; }
-    .ace-pane .ace_scrollbar::-webkit-scrollbar { width:5px; height:5px; }
-    .ace-pane .ace_scrollbar::-webkit-scrollbar-track { background:transparent; }
-    .ace-pane .ace_scrollbar::-webkit-scrollbar-thumb { background:var(--color-divider); border-radius:9999px; }
-    .ace-pane .ace_scrollbar::-webkit-scrollbar-thumb:hover { background:var(--color-text-faint); }
-    /* Fold widgets / brackets */
-    .ace_fold-widget, .ace_bracket { display:none !important; }
-    /* Output only: hide cursor (panel is read-only) */
-    #out-je-wrap .ace_cursor { display:none !important; }
     /* ── Responsive ───────────────────────────────────────────── */
     @media (max-width:800px) { .editors { grid-template-columns:1fr; } }
     @media (max-width:640px) {
@@ -376,15 +317,28 @@
     @media (prefers-reduced-motion:reduce) {
       *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
     }
-    #je-container { position:fixed; left:-9999px; top:-9999px; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
-  
-  /* ── Input: textarea with synced line-number gutter ──────── */
-  .ta-wrap{position:absolute;inset:0;display:flex;overflow:hidden;font-family:var(--font-mono);font-size:.92rem;line-height:1.65;}
-  .ta-gutter{flex:none;min-width:2.8rem;padding:12px 8px 12px 6px;text-align:right;color:var(--color-text-faint);background:linear-gradient(180deg,var(--color-surface-offset),var(--color-surface));border-right:1px solid var(--color-border);overflow:hidden;user-select:none;white-space:pre;box-sizing:border-box;}
-  .ta-input{flex:1;border:none;outline:none;resize:none;padding:12px 14px;color:var(--color-text);background:transparent;caret-color:var(--color-primary);tab-size:2;-moz-tab-size:2;white-space:pre;overflow:auto;box-sizing:border-box;}
-  .ta-input::placeholder{color:var(--color-text-faint);}
-  .ta-input:focus{outline:none;}
-</style>
+    /* ── Output: read-only textarea + match highlight overlay ── */
+    #out-ta {
+      position:absolute; inset:0; border:none; outline:none; resize:none;
+      padding:12px 14px; color:var(--color-text); background:transparent;
+      tab-size:2; -moz-tab-size:2; white-space:pre; overflow:auto;
+      box-sizing:border-box; font-family:var(--font-mono);
+      font-size:.92rem; line-height:1.65; cursor:default;
+      caret-color:transparent; user-select:text;
+    }
+    .out-hl { position:absolute; left:0; top:0; z-index:5; pointer-events:none; border-radius:2px;
+      background:rgba(234,179,8,.42); outline:1px solid rgba(234,179,8,.75); }
+    [data-theme="dark"] .out-hl { background:rgba(234,179,8,.3); }
+    .out-hl[hidden] { display:none; }
+    /* ── Input: textarea with virtualised line-number gutter ─── */
+    .ta-wrap { position:absolute; inset:0; display:flex; overflow:hidden; font-family:var(--font-mono); font-size:.92rem; line-height:1.65; }
+    .ta-gutter { flex:none; min-width:2.8rem; padding:0 8px 0 6px; text-align:right; color:var(--color-text-faint); background:linear-gradient(180deg,var(--color-surface-offset),var(--color-surface)); border-right:1px solid var(--color-border); overflow:hidden; user-select:none; box-sizing:border-box; position:relative; }
+    #in-gutter { white-space:pre; will-change:transform; }
+    .ta-input { flex:1; border:none; outline:none; resize:none; padding:12px 14px; color:var(--color-text); background:transparent; caret-color:var(--color-primary); tab-size:2; -moz-tab-size:2; white-space:pre; overflow:auto; box-sizing:border-box; }
+    .ta-input::placeholder { color:var(--color-text-faint); }
+    .ta-input:focus { outline:none; }
+    .ta-input[readonly] { color:var(--color-text-muted); }
+  </style>
 </head>
 <body>
 <header class="topbar" role="banner">
@@ -433,24 +387,26 @@
     <div class="panel">
       <div class="panel-body">
         <div class="editors">
-          <!-- ── Input — Ace editor (writable). No textarea, no line-number
-               <pre>. Ace virtualises large-file rendering natively.       -->
+          <!-- ── Input ─────────────────────────────────────── -->
           <div class="ed-wrap">
             <div class="ed-topbar">
-              <label>Input</label>
+              <label for="json-input">Input</label>
               <span class="ed-meta" id="meta-input">0 chars</span>
             </div>
             <div class="ed-shell" id="drop-zone">
-              <button class="pane-btn" id="btn-paste-icon" title="Paste from clipboard" aria-label="Paste from clipboard">
+              <button type="button" class="pane-btn" id="btn-paste-icon" title="Paste from clipboard" aria-label="Paste from clipboard">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
               </button>
-              <div class="ta-wrap"><div class="ta-gutter" id="in-gutter" aria-hidden="true"></div><textarea id="json-input" class="ta-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste JSON here…" aria-label="Input JSON"></textarea></div>
+              <div class="ta-wrap">
+                <div class="ta-gutter" id="in-gutter-wrap" aria-hidden="true"><div id="in-gutter"></div></div>
+                <textarea id="json-input" class="ta-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste JSON here…" aria-label="Input JSON"></textarea>
+              </div>
             </div>
           </div>
           <!-- ── Output ────────────────────────────────────── -->
           <div class="ed-wrap">
             <div class="ed-topbar">
-              <label>Output</label>
+              <label for="out-ta">Output</label>
               <div style="display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;height:25px;">
                 <span class="ed-meta" id="meta-output">0 chars</span>
                 <div class="out-view-seg" role="group" aria-label="Output view mode">
@@ -478,10 +434,11 @@
                 </button>
               </div>
               <div class="ed-shell" id="out-ed-shell">
-                <button class="pane-btn" id="btn-copy-icon" title="Copy to clipboard" aria-label="Copy to clipboard">
+                <button type="button" class="pane-btn" id="btn-copy-icon" title="Copy to clipboard" aria-label="Copy to clipboard">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
-                <div id="out-je-wrap" class="ace-pane" aria-label="Formatted JSON output"></div>
+                <textarea id="out-ta" readonly spellcheck="false" autocomplete="off" aria-label="Formatted JSON output"></textarea>
+                <div class="out-hl" id="out-hl" hidden></div>
               </div>
               <div class="tree-shell" id="tree-shell" hidden>
                 <div class="tree-view" id="tree-view" aria-label="JSON tree view" role="tree"></div>
@@ -524,55 +481,220 @@
     </div>
   </section>
 </main>
-<div id="je-container" aria-hidden="true"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jsoneditor/9.10.4/jsoneditor.min.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
-   1. WEB WORKER — only used for files > SYNC_THRESHOLD chars.
-      For typical API responses the synchronous path is used,
-      eliminating the postMessage / structured-clone overhead.
+   1. CORE — validating single-pass formatter (shared by page + Worker)
    ═══════════════════════════════════════════════════════════════ */
-function _workerFn() {
+function _coreFactory(){
   'use strict';
-  const enc = new TextEncoder();
-  function fmtError(msg, raw) {
-    try {
-      const ff = msg.match(/line (\d+) column (\d+)/i);
-      if (ff) return 'Line '+ff[1]+', Column '+ff[2]+' — '+msg.replace(/ of the JSON data.*/i,'').trim();
-      const cr = msg.match(/at position (\d+)/i)||msg.match(/position (\d+)/i);
-      if (cr && raw) {
-        const pos=+cr[1], before=raw.slice(0,pos);
-        const line=(before.match(/\n/g)||[]).length+1;
-        const col=pos-before.lastIndexOf('\n');
-        return 'Line '+line+', Column '+col+' — '+msg;
+  const HEX=new Uint8Array(128);for(const ch of '0123456789abcdefABCDEF') HEX[ch.charCodeAt(0)]=1;
+  const ESC=new Uint8Array(128);for(const ch of '"\\/bfnrt') ESC[ch.charCodeAt(0)]=1;
+  const fail=(pos,msg)=>{const e=new Error(msg);e.pos=pos;throw e;};
+  const show=(s,i)=>i>=s.length?'end of input':JSON.stringify(s[i]);
+  const dec=typeof TextDecoder!=='undefined'?new TextDecoder('utf-16le'):null;
+  /* Validating, single-pass re-indenter.
+     - Never builds an object graph (low memory for huge files)
+     - Keeps numbers, escapes and duplicate keys exactly as written
+     - unit === '' -> minify                                        */
+  function reformat(s,unit){
+    const n=s.length,pretty=unit!=='';
+    /* Output is written into fixed-size UTF-16 chunks (no big re-allocations).
+       Chunks can be transferred to the page without copying.               */
+    const CH=1<<20;
+    const chunks=[];
+    let cap=Math.min(CH,Math.max(1024,pretty?n+(n>>1):n+16)),o=new Uint16Array(cap),p=0,total=0;
+    const grow=m=>{                 /* start a new chunk */
+      if(p) {chunks.push(o.subarray(0,p));total+=p;}
+      cap=Math.max(CH,m);o=new Uint16Array(cap);p=0;
+    };
+    const ind=[];
+    const indent=d=>{
+      let a=ind[d];
+      if(!a){a=new Uint16Array(1+d*unit.length);a[0]=10;for(let k=1;k<a.length;k++) a[k]=unit.charCodeAt((k-1)%unit.length);ind[d]=a;}
+      if(p+a.length>cap) grow(a.length);
+      o.set(a,p);p+=a.length;
+    };
+    const stack=[];                 /* 1 = object, 2 = array */
+    let lines=1,i=0,c,lone=false,st=0,extra=0;   /* extra = UTF-8 bytes beyond 1 per UTF-16 unit */   /* st: 0 value, 1 after value, 2 key, 3 colon, 4 done */
+    if(n&&s.charCodeAt(0)===0xFEFF) i=1;  /* skip BOM */
+    const str=()=>{                 /* copy + validate a string token starting at s[i]=='"' */
+      const start=i;
+      o[p++]=34;i++;
+      for(;;){
+        if(p+8>cap) grow(8);
+        if(i>=n) fail(start,'Unterminated string');
+        const d=s.charCodeAt(i);
+        if(d===34){o[p++]=34;i++;return;}
+        if(d<32) fail(i,'Bad control character in string (must be escaped)');
+        if(d===92){
+          const e=s.charCodeAt(i+1);
+          if(e<128&&ESC[e]){o[p++]=92;o[p++]=e;i+=2;continue;}
+          if(e===117&&HEX[s.charCodeAt(i+2)&127]&&s.charCodeAt(i+2)<128&&HEX[s.charCodeAt(i+3)&127]&&s.charCodeAt(i+3)<128
+             &&HEX[s.charCodeAt(i+4)&127]&&s.charCodeAt(i+4)<128&&HEX[s.charCodeAt(i+5)&127]&&s.charCodeAt(i+5)<128){
+            o[p++]=92;o[p++]=117;o[p++]=s.charCodeAt(i+2);o[p++]=s.charCodeAt(i+3);o[p++]=s.charCodeAt(i+4);o[p++]=s.charCodeAt(i+5);i+=6;continue;
+          }
+          if(i+1>=n) fail(start,'Unterminated string');
+          fail(i,'Bad escape sequence in string');
+        }
+        if((d&0xF800)===0xD800){
+          const e=s.charCodeAt(i+1);
+          if(d<=0xDBFF&&(e&0xFC00)===0xDC00){o[p++]=d;o[p++]=e;i+=2;extra+=2;continue;}
+          lone=true;
+        }
+        if(d>=0x80) extra+=d<0x800?1:2;
+        o[p++]=d;i++;
       }
-    } catch(_){}
+    };
+    const isD=x=>x>=48&&x<=57;
+    for(;;){
+      while(i<n){c=s.charCodeAt(i);if(c===32||c===10||c===13||c===9) i++;else break;}
+      if(i>=n){
+        if(st===4) break;
+        fail(i,st===0&&!stack.length&&p===0?'Input is empty':'Unexpected end of input'+(stack.length?' (missing \''+(stack[stack.length-1]===1?'}':']')+'\')':''));
+      }
+      if(p+16>cap) grow(16);
+      c=s.charCodeAt(i);
+      if(st===0){
+        if(c===34){str();st=stack.length?1:4;}
+        else if(c===123||c===91){
+          const close=c===123?125:93;
+          let j=i+1;while(j<n){const d=s.charCodeAt(j);if(d===32||d===10||d===13||d===9) j++;else break;}
+          o[p++]=c;
+          if(s.charCodeAt(j)===close){o[p++]=close;i=j+1;st=stack.length?1:4;}
+          else{
+            stack.push(c===123?1:2);
+            if(pretty){indent(stack.length);lines++;}
+            i++;st=c===123?2:0;
+          }
+        }else if(c===45||isD(c)){
+          const start=i;
+          if(c===45) i++;
+          let d=s.charCodeAt(i);
+          if(d===48){i++;}
+          else if(d>=49&&d<=57){i++;while(isD(s.charCodeAt(i))) i++;}
+          else fail(i,'Invalid number: expected a digit');
+          if(s.charCodeAt(i)===46){i++;if(!isD(s.charCodeAt(i))) fail(i,'Invalid number: expected a digit after \'.\'');while(isD(s.charCodeAt(i))) i++;}
+          d=s.charCodeAt(i);
+          if(d===101||d===69){i++;d=s.charCodeAt(i);if(d===43||d===45) i++;if(!isD(s.charCodeAt(i))) fail(i,'Invalid number: expected a digit in exponent');while(isD(s.charCodeAt(i))) i++;}
+          if(p+(i-start)>cap) grow(i-start);
+          for(let k=start;k<i;k++) o[p++]=s.charCodeAt(k);
+          st=stack.length?1:4;
+        }else if(c===116&&s.startsWith('true',i)){o[p++]=116;o[p++]=114;o[p++]=117;o[p++]=101;i+=4;st=stack.length?1:4;}
+        else if(c===102&&s.startsWith('false',i)){o[p++]=102;o[p++]=97;o[p++]=108;o[p++]=115;o[p++]=101;i+=5;st=stack.length?1:4;}
+        else if(c===110&&s.startsWith('null',i)){o[p++]=110;o[p++]=117;o[p++]=108;o[p++]=108;i+=4;st=stack.length?1:4;}
+        else fail(i,'Unexpected '+show(s,i)+', expected a value');
+      }else if(st===1){
+        const top=stack[stack.length-1];
+        if(c===44){
+          o[p++]=44;if(pretty){indent(stack.length);lines++;}
+          i++;st=top===1?2:0;
+        }else if((c===125&&top===1)||(c===93&&top===2)){
+          stack.pop();if(pretty){indent(stack.length);lines++;}
+          if(p+1>cap) grow(1);
+          o[p++]=c;i++;st=stack.length?1:4;
+        }else fail(i,'Unexpected '+show(s,i)+', expected \',\' or \''+(top===1?'}':']')+'\'');
+      }else if(st===2){
+        if(c!==34) fail(i,'Unexpected '+show(s,i)+', expected a property name in double quotes');
+        str();st=3;
+      }else if(st===3){
+        if(c!==58) fail(i,'Unexpected '+show(s,i)+', expected \':\'');
+        o[p++]=58;if(pretty) o[p++]=32;i++;st=0;
+      }else{
+        fail(i,'Unexpected '+show(s,i)+' after the end of the JSON value');
+      }
+    }
+    if(p) {chunks.push(o.subarray(0,p));total+=p;}
+    return {chunks,lines,bytes:total+extra,lone,length:total};
+  }
+  /* Chunks -> string (synchronous) */
+  function toText(r){
+    const ch=r.chunks;
+    if(dec&&!r.lone){
+      const d=new TextDecoder('utf-16le');
+      const parts=[];
+      for(let k=0;k<ch.length;k++) parts.push(d.decode(ch[k],{stream:k<ch.length-1}));
+      return parts.join('');
+    }
+    const parts=[];                   /* exact path (keeps lone surrogates) */
+    for(const c of ch) for(let k=0;k<c.length;k+=8192) parts.push(String.fromCharCode.apply(null,c.subarray(k,Math.min(c.length,k+8192))));
+    return parts.join('');
+  }
+  function utf8Len(s){
+    let b=0;
+    for(let i=0,n=s.length;i<n;i++){
+      const c=s.charCodeAt(i);
+      if(c<0x80) b++;
+      else if(c<0x800) b+=2;
+      else if(c>=0xD800&&c<=0xDBFF&&i+1<n){const d=s.charCodeAt(i+1);if(d>=0xDC00&&d<=0xDFFF){b+=4;i++;}else b+=3;}
+      else b+=3;
+    }
+    return b;
+  }
+  function countLines(s){
+    if(!s) return 1;
+    let n=1,i=-1;
+    while((i=s.indexOf('\n',i+1))!==-1) n++;
+    return n;
+  }
+  function lineCol(s,pos){
+    let line=1,last=-1,i=-1;
+    while((i=s.indexOf('\n',i+1))!==-1&&i<pos){line++;last=i;}
+    return {line,col:pos-last};
+  }
+  function fmtError(e,s){
+    const msg=(e&&e.message)||'Unknown error';
+    if(e&&typeof e.pos==='number'&&s!=null){
+      const {line,col}=lineCol(s,e.pos);
+      return 'Line '+line+', Column '+col+' — '+msg;
+    }
     return msg;
   }
-  self.onmessage=function(ev){
-    const{id,op,raw,indent}=ev.data;
+  return {reformat,toText,utf8Len,countLines,lineCol,fmtError};
+}
+/* ═══════════════════════════════════════════════════════════════
+   2. WEB WORKER — formats large input off the main thread.
+      Keeps the last source text cached, so changing indent or
+      switching Beautify/Minify does not resend a huge payload.
+   ═══════════════════════════════════════════════════════════════ */
+function _workerMain(){
+  'use strict';
+  let src=null;
+  self.onmessage=async ev=>{
+    const d=ev.data;
+    if(d.op==='clear'){src=null;return;}
+    const t0=performance.now();
+    let preview,inChars;
     try{
-      if(!raw||!raw.trim()) throw new Error('Input is empty, please paste some JSON first.');
-      const parsed=JSON.parse(raw);
-      const formatted=op==='minify'?JSON.stringify(parsed):JSON.stringify(parsed,null,indent);
-      self.postMessage({id,ok:true,op,formatted,bytes:enc.encode(formatted).length,lines:formatted?formatted.split('\n').length:0});
+      if(d.file) src=await d.file.text();             /* File is read inside the Worker */
+      else if(typeof d.raw==='string') src=d.raw;
+      if(src==null) throw new Error('No input loaded. Paste JSON or upload a file.');
+      if(d.wantPreview){preview=src.slice(0,d.wantPreview);inChars=src.length;}
+      if(!/\S/.test(src)) throw new Error('Input is empty, please paste some JSON first.');
+      const r=CORE.reformat(src,d.unit);
+      /* Transfer the output chunks (zero-copy) instead of cloning a huge string */
+      self.postMessage({id:d.id,ok:true,mode:d.mode,chunks:r.chunks,lone:r.lone,lines:r.lines,bytes:r.bytes,ms:performance.now()-t0,preview,inChars},
+        r.chunks.map(c=>c.buffer));
     }catch(e){
-      self.postMessage({id,ok:false,op,message:fmtError(e.message||'Unknown error',raw)});
+      self.postMessage({id:d.id,ok:false,mode:d.mode,message:CORE.fmtError(e,src),preview,inChars});
     }
+    if(d.file) src=null;                                /* files are re-read on demand: saves memory */
   };
 }
-const _workerBlob=URL.createObjectURL(new Blob(['('+_workerFn.toString()+')();'],{type:'application/javascript'}));
-const _w=new Worker(_workerBlob);
-URL.revokeObjectURL(_workerBlob);
+const CORE=_coreFactory();
+const WORKER_URL=(()=>{
+  try{return URL.createObjectURL(new Blob(['const CORE=('+_coreFactory.toString()+')();\n('+_workerMain.toString()+')();'],{type:'application/javascript'}));}
+  catch(_){return null;}
+})();
+
 /* ═══════════════════════════════════════════════════════════════
-   2. THEME TOGGLE
+   3. THEME TOGGLE
    ═══════════════════════════════════════════════════════════════ */
 (()=>{
   const html=document.documentElement;
   const btn=document.getElementById('theme-btn');
   const icons={
-    sun:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
-    moon:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+    sun:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>',
+    moon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
   };
   let mode=html.getAttribute('data-theme')||'light';
   const apply=()=>{
@@ -585,448 +707,502 @@ URL.revokeObjectURL(_workerBlob);
     mode=mode==='dark'?'light':'dark';
     try{localStorage.setItem('json-theme',mode);}catch(_){}
     apply();
-    /* Repaint both Ace instances so CSS-variable token colours refresh */
-    if(window._aceOut) setTimeout(()=>window._aceOut.renderer.updateFull(true),0);
   });
   apply();
 })();
+
 /* ═══════════════════════════════════════════════════════════════
-   3. MAIN EDITOR LOGIC
+   4. MAIN APP
    ═══════════════════════════════════════════════════════════════ */
 (()=>{
+  'use strict';
+  /* ── Tunables ─────────────────────────────────────────────── */
+  const SYNC_THRESHOLD=100_000;     /* below this: format on main thread (no Worker round-trip) */
+  const AUTO_LIMIT    =1_000_000;   /* above this: no auto-format while typing                 */
+  const EDIT_LIMIT    =2_000_000;   /* above this: input becomes a read-only preview           */
+  const PREVIEW_CHARS =100_000;     /* size of that preview                                    */
+  const OUT_WINDOW    =2_000_000;   /* max chars shown in the output box at once               */
+  const TREE_LIMIT    =25_000_000;  /* tree view limit                                         */
+  const TREE_PAGE     =200;         /* tree children rendered per "Show more"                  */
+  const MAX_MATCHES   =100_000;     /* search results kept for navigation                      */
+  const LEAF_MAX      =10_000;      /* long string values are shortened in the tree            */
+
   /* ── DOM refs ─────────────────────────────────────────────── */
-  const metaIn        =document.getElementById('meta-input');
-  const metaOut       =document.getElementById('meta-output');
-  const msgBox        =document.getElementById('msg-box');
-  const spinner       =document.getElementById('w-spinner');
-  const linesEl       =document.getElementById('lines-text');
-  const bytesEl       =document.getElementById('bytes-text');
-  const fileIn        =document.getElementById('file-in');
-  const dropZone      =document.getElementById('drop-zone');
-  const btnUpload     =document.getElementById('btn-upload');
-  const indentSelect  =document.getElementById('indent-select');
-  const treeViewEl    =document.getElementById('tree-view');
-  const treeShell     =document.getElementById('tree-shell');
-  const outEdShell    =document.getElementById('out-ed-shell');
-  const viewRawBtn    =document.getElementById('view-raw');
-  const viewTreeBtn   =document.getElementById('view-tree');
-  const searchBar     =document.getElementById('search-bar');
-  const searchInput   =document.getElementById('search-input');
-  const searchRegexBtn=document.getElementById('search-regex');
-  const searchCount   =document.getElementById('search-count');
-  const searchPrev    =document.getElementById('search-prev');
-  const searchNext    =document.getElementById('search-next');
-  const searchClose   =document.getElementById('search-close');
-  /* ── State ──────────────────────────────────────────────────── */
-  let indent        =2;
-  let outputMode    ='raw';
-  let debTimer      =null;
-  let _pendingId    =0;
-  let _lastFormatted='';
-  let _lastParsed   =null;
-  let _treeContent  ='';
-  let _nodeIdCtr    =0;
-  let _resetting    =false;  /* guards makeItReady / setValue loop */
-  const _toggleMap  =new Map();
-  const _enc        =new TextEncoder();
-  let _searchOpen   =false;
-  let _useRegex     =false;
-  let _aceTotal     =0;
-  let _aceCurrent   =0;
-  let _treeMatches  =[];
-  let _treeCurrent  =-1;
-  /* ── Sync threshold: below this we skip the Worker entirely.
-     JSON.parse + JSON.stringify is instant for < ~100 KB files,
-     eliminating the postMessage / structured-clone round-trip
-     for the vast majority of real-world use cases.             */
-  const SYNC_THRESHOLD=100_000;
-  /* ── JSONEditor / Ace setup ──────────────────────────────────── */
-  let _je    =null;
-  let _taIn=null,_taGutter=null;
-  const _updateGutter=()=>{
-    if(!_taIn||!_taGutter) return;
-    const n=_taIn.value.split('\n').length;
-    if(_taGutter._n===n){_taGutter.scrollTop=_taIn.scrollTop;return;}
-    _taGutter._n=n;
-    let s='';for(let i=1;i<=n;i++) s+=i+'\n';
-    _taGutter.textContent=s;
-    _taGutter.scrollTop=_taIn.scrollTop;
-  };
-  let _aceOut=null;
-  if(typeof JSONEditor!=='undefined'){
-    /* Hidden text-mode validation engine (jsonlint-style errors) */
-    try{_je=new JSONEditor(document.getElementById('je-container'),{mode:'text'});}catch(_){}
-    /* Input — textarea with line-number gutter (replaces Ace on input side) */
-    _taIn=document.getElementById('json-input');
-    _taGutter=document.getElementById('in-gutter');
-    _taIn.addEventListener('input',()=>{
-      if(_resetting) return;
-      const val=_taIn.value;
-      metaIn.textContent=val.length+' chars';
-      _updateGutter();
-      if(!val.trim()){clearTimeout(debTimer);makeItReady();}
-      else debouncedBeautify();
-    });
-    _taIn.addEventListener('scroll',()=>_updateGutter());
-    _taIn.addEventListener('keydown',e=>{
-      if(e.key==='Tab'){e.preventDefault();const s=_taIn.selectionStart,en=_taIn.selectionEnd;_taIn.value=_taIn.value.slice(0,s)+'  '+_taIn.value.slice(en);_taIn.selectionStart=_taIn.selectionEnd=s+2;return;}
-      const mod=e.ctrlKey||e.metaKey;if(!mod) return;
-      if(e.key==='Enter')                  {e.preventDefault();beautify();}
-      else if(e.key==='m'||e.key==='M')    {e.preventDefault();minify();}
-      else if(e.key==='f'||e.key==='F')    {e.preventDefault();openSearch();}
-      else if(e.shiftKey&&e.key==='C')     {e.preventDefault();copyOut();}
-      else if(e.shiftKey&&e.key==='X')     {e.preventDefault();makeItReady();}
-    });
-    _updateGutter();
-    /* Output editor — read-only Ace ─────────────────────────── */
-    try{
-      const jeOut=new JSONEditor(document.getElementById('out-je-wrap'),{
-        mode:'code',mainMenuBar:false,statusBar:false,navigationBar:false,onError:()=>{}
-      });
-      _aceOut=jeOut.aceEditor;
-      if(_aceOut){
-        window._aceOut=_aceOut;
-        _aceOut.setReadOnly(true);
-        _aceOut.setShowPrintMargin(false);
-        _aceOut.renderer.setScrollMargin(12,12,0,0);
-        _aceOut.$blockScrolling=Infinity;
-        ['find','findnext','findprevious','replace','replaceall'].forEach(c=>_aceOut.commands.removeCommand(c));
-        _aceOut.setValue('', -1);
-        _aceOut.on('change',()=>{
-          if(_aceOut) metaOut.textContent=(_lastFormatted.length||0)+' chars';
-        });
-      }
-    }catch(e){console.warn('Output JSONEditor init failed:',e);}
-  }
-  /* ── Inline error formatter (mirrors the Worker's fmtError) ── */
-  const _fmtError=(msg,raw)=>{
-    try{
-      const ff=msg.match(/line (\d+) column (\d+)/i);
-      if(ff) return 'Line '+ff[1]+', Column '+ff[2]+' — '+msg.replace(/ of the JSON data.*/i,'').trim();
-      const cr=msg.match(/at position (\d+)/i)||msg.match(/position (\d+)/i);
-      if(cr&&raw){
-        const pos=+cr[1],before=raw.slice(0,pos);
-        const line=(before.match(/\n/g)||[]).length+1;
-        const col=pos-before.lastIndexOf('\n');
-        return 'Line '+line+', Column '+col+' — '+msg;
-      }
-    }catch(_){}
-    return msg;
-  };
-  /* ── Sample ──────────────────────────────────────────────────── */
-  const sample={
-    app:'JSON Beautifier',version:'2.0.0',
-    features:['beautify','minify','validate','copy','download','dark-mode','search'],
-    hosting:{platform:'GitHub',static:true},
-    keyboard:{beautify:'Ctrl+Enter',minify:'Ctrl+M',find:'Ctrl+F',clear:'Ctrl+Shift+X'}
-  };
-  /* ── Helpers ─────────────────────────────────────────────────── */
+  const $=id=>document.getElementById(id);
+  const metaIn=$('meta-input'),metaOut=$('meta-output'),msgBox=$('msg-box'),spinner=$('w-spinner');
+  const linesEl=$('lines-text'),bytesEl=$('bytes-text'),fileIn=$('file-in'),dropZone=$('drop-zone');
+  const indentSelect=$('indent-select'),treeViewEl=$('tree-view'),treeShell=$('tree-shell');
+  const outEdShell=$('out-ed-shell'),outTa=$('out-ta'),outHl=$('out-hl');
+  const viewRawBtn=$('view-raw'),viewTreeBtn=$('view-tree');
+  const searchBar=$('search-bar'),searchInput=$('search-input'),searchRegexBtn=$('search-regex');
+  const searchCount=$('search-count'),searchPrev=$('search-prev'),searchNext=$('search-next'),searchClose=$('search-close');
+  const taIn=$('json-input'),gutterWrap=$('in-gutter-wrap'),gutter=$('in-gutter');
+
+  /* ── State ────────────────────────────────────────────────── */
+  let indent=2,lastMode='beautify',outputMode='raw',debTimer=null,searchTimer=null;
+  let pendingId=0,lastFormatted='',win={start:0,end:0};
+  let parsed,parsedOk=false;              /* lazily parsed for tree view */
+  let treeBuilt=false,rootMeta=null,treeHlRow=null;
+  let big=null,srcToken=0;                /* big = {file}|{raw} when input is a read-only preview */
+  let inLines=1;
+  let searchOpen=false,useRegex=false;
+  let rawMatches=[],rawCur=0,rawCapped=false;
+  let treeMatches=[],treeCur=0,treeCapped=false;
+  let hl=null;                            /* current raw-match highlight {line,vcol,vlen} */
+
+  const fmt=n=>Number(n).toLocaleString();
+  const unitOf=ind=>typeof ind==='number'?' '.repeat(ind):ind;
+  const hasText=s=>/\S/.test(s);
+
+  /* ── Messages ─────────────────────────────────────────────── */
   const setMsg=(title,body,state='idle')=>{
     msgBox.dataset.state=state;
-    msgBox.innerHTML='';
+    msgBox.textContent='';
     const s=document.createElement('strong'),p=document.createElement('p');
-    s.textContent=title; p.textContent=body;
+    s.textContent=title;p.textContent=body;p.title=body;
     msgBox.append(s,p);
   };
-  const getRaw=()=>(_taIn?_taIn.value:'');
-  /* Set input Ace value. Pass suppressChange=true to prevent the
-     'change' event from triggering debouncedBeautify/makeItReady. */
-  const setInputValue=(text,suppressChange)=>{
-    if(!_taIn) return;
-    if(suppressChange) _resetting=true;
-    _taIn.value=text;
-    _updateGutter();
-    if(suppressChange) _resetting=false;
-  };
-  /* ── setOutput ───────────────────────────────────────────────── */
-  const setOutput=(formatted)=>{
-    _lastFormatted=formatted;
-    try{_lastParsed=JSON.parse(formatted);}catch{_lastParsed=null;}
-    _treeContent='';
-    if(_aceOut){
-      _aceOut.setReadOnly(false);
-      _aceOut.setValue(formatted,-1);
-      _aceOut.setReadOnly(true);
-      _aceOut.clearSelection();
-      if(_searchOpen&&searchInput.value) runSearchAce(false);
-    }
-    metaOut.textContent=formatted.length+' chars';
-    if(outputMode==='tree') _renderTree();
-  };
-  /* ── handleError ─────────────────────────────────────────────── */
-  const handleError=(msg,raw)=>{
-    let richMsg=_fmtError(msg,raw);
-    if(_je){
-      try{_je.setText(raw);_je.get();}
-      catch(jeErr){if(jeErr.message&&jeErr.message.length>richMsg.length) richMsg=jeErr.message;}
-    }
-    if(_aceOut){_aceOut.setReadOnly(false);_aceOut.setValue('',-1);_aceOut.setReadOnly(true);}
-    _lastFormatted='';_lastParsed=null;_treeContent='';
-    metaOut.textContent='0 chars';
-    linesEl.textContent='0';bytesEl.textContent='0';
-    setMsg('Error',richMsg,'err');
-  };
-  /* ── Worker handler (large files only) ─────────────────────── */
-  _w.onmessage=ev=>{
-    const{id,ok,op,formatted,bytes,lines,message}=ev.data;
-    if(id!==_pendingId) return;
-    spinner.classList.remove('active');
-    if(ok){
-      setOutput(formatted);
-      linesEl.textContent=String(lines);
-      bytesEl.textContent=String(bytes);
-      setMsg(
-        op==='beautify'?'Beautified':'Minified',
-        op==='beautify'
-          ?'JSON formatted with '+(typeof indent==='number'?indent+' spaces':'tabs')+' of indentation.'
-          :'All unnecessary whitespace removed.',
-        'ok'
-      );
-    }else{
-      handleError(message,getRaw());
-    }
-  };
-  _w.onerror=e=>{
-    spinner.classList.remove('active');
-    setMsg('Worker error',e.message||'Background processing failed.','err');
-  };
-  /* ── dispatch ────────────────────────────────────────────────
-     FAST PATH  (< SYNC_THRESHOLD chars): JSON.parse + stringify
-     runs synchronously on the main thread — zero copy overhead,
-     zero event-loop latency. Output appears in the same frame.
 
-     WORKER PATH (>= SYNC_THRESHOLD): offloads to the Worker so
-     multi-MB files never block the UI thread.
-  ──────────────────────────────────────────────────────────── */
-  const dispatch=op=>{
-    const raw=getRaw();
-    if(!raw.trim()){setMsg('Empty','Paste JSON first.','err');return;}
-    if(raw.length<SYNC_THRESHOLD){
-      /* Synchronous fast path */
-      try{
-        const parsed=JSON.parse(raw);
-        const formatted=op==='minify'?JSON.stringify(parsed):JSON.stringify(parsed,null,indent);
-        setOutput(formatted);
-        linesEl.textContent=String(formatted?formatted.split('\n').length:0);
-        bytesEl.textContent=String(_enc.encode(formatted).length);
-        setMsg(
-          op==='beautify'?'Beautified':'Minified',
-          op==='beautify'
-            ?'JSON formatted with '+(typeof indent==='number'?indent+' spaces':'tabs')+' of indentation.'
-            :'All unnecessary whitespace removed.',
-          'ok'
-        );
-      }catch(e){
-        handleError(e.message||'Unknown error',raw);
+  /* ── Worker management ───────────────────────────────────────
+     Only one job runs at a time. If a new job arrives while one
+     is running, the Worker is terminated and restarted, so stale
+     work is cancelled instead of queued.                        */
+  let w=null,busy=false,workerToken=0;
+  const startWorker=()=>{
+    if(!WORKER_URL){w=null;return;}
+    try{w=new Worker(WORKER_URL);}catch(_){w=null;return;}
+    workerToken=0;busy=false;
+    w.onmessage=onWorkerMsg;
+    w.onerror=e=>{
+      busy=false;spinner.classList.remove('active');
+      setMsg('Worker error',(e&&e.message)||'Background processing failed.','err');
+    };
+  };
+  const restartWorker=()=>{if(w) w.terminate();startWorker();};
+  const post=msg=>{busy=true;spinner.classList.add('active');w.postMessage(msg);};
+  startWorker();
+
+  /* Decode transferred chunks in slices so the page stays responsive */
+  const decodeChunks=async d=>{
+    if(d.lone||typeof TextDecoder==='undefined') return CORE.toText(d);
+    const dec=new TextDecoder('utf-16le'),parts=[],ch=d.chunks;
+    for(let k=0;k<ch.length;k++){
+      parts.push(dec.decode(ch[k],{stream:k<ch.length-1}));
+      ch[k]=null;
+      if(k%8===7) await new Promise(r=>setTimeout(r,0));
+    }
+    return parts.join('');
+  };
+  function onWorkerMsg(ev){
+    const d=ev.data;
+    busy=false;
+    if(d.id!==pendingId) return;
+    if(d.preview!==undefined&&big&&!big.previewShown) showPreview(d.preview,d.inChars);
+    if(!d.ok){spinner.classList.remove('active');applyError(d.message);return;}
+    decodeChunks(d).then(text=>{
+      if(d.id!==pendingId) return;
+      spinner.classList.remove('active');
+      applyResult(d.mode,text,d.lines,d.bytes,d.ms);
+    });
+  }
+
+  /* ── Input gutter (virtualised: only visible numbers drawn) ── */
+  let mCache=new WeakMap();
+  const metrics=el=>{
+    let m=mCache.get(el);if(m) return m;
+    const cs=getComputedStyle(el);
+    const fs=parseFloat(cs.fontSize)||14;
+    let lh=parseFloat(cs.lineHeight);if(!lh||cs.lineHeight==='normal') lh=fs*1.65;
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+    const cw=ctx.measureText('0'.repeat(100)).width/100||fs*0.6;
+    m={lh,cw,padT:parseFloat(cs.paddingTop)||0,padB:parseFloat(cs.paddingBottom)||0,padL:parseFloat(cs.paddingLeft)||0,tab:parseInt(cs.tabSize,10)||2};
+    mCache.set(el,m);return m;
+  };
+  const resetMetrics=()=>{mCache=new WeakMap();};
+  /* Real rendered line height. Browsers round line boxes slightly, which adds
+     up over thousands of lines, so derive it from scrollHeight when possible. */
+  const effLh=(el,lines)=>{
+    const m=metrics(el);
+    if(lines>50&&el.scrollHeight>el.clientHeight+1) return (el.scrollHeight-m.padT-m.padB)/lines;
+    return m.lh;
+  };
+  let gutterRaf=0;
+  const renderGutter=()=>{
+    gutterRaf=0;
+    const m=metrics(taIn),lh=effLh(taIn,inLines),top=taIn.scrollTop,h=taIn.clientHeight||600;
+    const first=Math.max(0,Math.floor((top-m.padT)/lh));
+    const last=Math.min(inLines,first+Math.ceil(h/lh)+2);
+    let s='';for(let k=first+1;k<=last;k++) s+=k+'\n';
+    gutter.textContent=s;
+    gutter.style.lineHeight=lh+'px';
+    gutter.style.transform='translateY('+(m.padT+first*lh-top)+'px)';
+    gutterWrap.style.minWidth='calc('+(String(inLines).length+1)+'ch + 14px)';
+  };
+  const scheduleGutter=()=>{if(!gutterRaf) gutterRaf=requestAnimationFrame(renderGutter);};
+  const recountInput=()=>{inLines=CORE.countLines(taIn.value);scheduleGutter();};
+
+  /* ── Input helpers ────────────────────────────────────────── */
+  const setInputValue=text=>{
+    taIn.value=text;
+    taIn.scrollTop=0;taIn.scrollLeft=0;
+    metaIn.textContent=fmt(text.length)+' chars';
+    recountInput();
+  };
+  const exitBig=()=>{
+    if(!big) return;
+    big=null;srcToken++;
+    taIn.readOnly=false;
+    if(w&&!busy) w.postMessage({op:'clear'});
+  };
+  const enterBig=(src,name)=>{
+    big={...src,name,previewShown:false};srcToken++;
+    taIn.readOnly=true;
+    if(src.raw!==undefined) showPreview(src.raw.slice(0,PREVIEW_CHARS),src.raw.length);
+    else{taIn.value='';metaIn.textContent='Loading…';recountInput();}
+  };
+  function showPreview(preview,total){
+    if(!big) return;
+    big.previewShown=true;
+    const note=total>preview.length
+      ?'\n\n… read-only preview: first '+fmt(preview.length)+' of '+fmt(total)+' chars. Click Clear to type new input.'
+      :'';
+    taIn.value=preview+note;taIn.scrollTop=0;
+    metaIn.textContent=fmt(total)+' chars (read-only preview)';
+    recountInput();
+  }
+
+  /* ── Output display (windowed) ────────────────────────────── */
+  const updateOutMeta=()=>{
+    const L=lastFormatted.length;
+    metaOut.textContent=L>OUT_WINDOW
+      ?fmt(L)+' chars · showing '+fmt(win.start)+'–'+fmt(win.end)
+      :fmt(L)+' chars';
+  };
+  const showOutWindow=start=>{
+    const s=lastFormatted,L=s.length;
+    if(L<=OUT_WINDOW){win={start:0,end:L,lines:0};outTa.value=s;}
+    else{
+      start=Math.max(0,Math.min(start,L-1));
+      let a=start===0?0:s.lastIndexOf('\n',start)+1;
+      if(start-a>OUT_WINDOW/4) a=start-(OUT_WINDOW>>3);       /* very long line (e.g. minified) */
+      let b=Math.min(L,a+OUT_WINDOW);
+      if(b<L){const nl=s.indexOf('\n',b);if(nl!==-1&&nl-b<OUT_WINDOW/4) b=nl;}
+      win={start:a,end:b,lines:0};outTa.value=s.slice(a,b);
+    }
+    win.lines=CORE.countLines(outTa.value);
+    outTa.scrollTop=0;outTa.scrollLeft=0;
+    updateOutMeta();
+  };
+
+  /* ── Result / error ───────────────────────────────────────── */
+  const clearOutput=()=>{
+    lastFormatted='';parsed=undefined;parsedOk=false;
+    outTa.value='';win={start:0,end:0,lines:0};
+    treeViewEl.textContent='';treeBuilt=false;rootMeta=null;treeHlRow=null;
+    hideHl();rawMatches=[];rawCur=0;treeMatches=[];treeCur=0;rawCapped=treeCapped=false;
+    metaOut.textContent='0 chars';linesEl.textContent='0';bytesEl.textContent='0';
+    updateCount();
+  };
+  function applyResult(mode,formatted,lines,bytes,ms){
+    clearOutput();
+    lastFormatted=formatted;
+    showOutWindow(0);
+    linesEl.textContent=fmt(lines);
+    bytesEl.textContent=fmt(bytes);
+    const t=ms!=null?' ('+(ms<10?ms.toFixed(1):Math.round(ms))+' ms)':'';
+    setMsg(mode==='beautify'?'Beautified':'Minified',
+      (mode==='beautify'
+        ?'Formatted with '+(typeof indent==='number'?indent+' spaces':'tabs')+'.'
+        :'All unnecessary whitespace removed.')
+      +(formatted.length>OUT_WINDOW?' Large output: the box shows a 2 MB window; Copy and Download include everything.':'')+t,'ok');
+    if(outputMode==='tree') buildTreeAsync();
+    else if(searchOpen&&searchInput.value) runSearch(false);
+  }
+  function applyError(message){
+    clearOutput();
+    setMsg('Error',message,'err');
+  }
+
+  /* ── Dispatch ─────────────────────────────────────────────── */
+  const runSync=(raw,mode,unit,id)=>{
+    const t0=performance.now();
+    try{
+      const r=CORE.reformat(raw,unit);
+      const text=CORE.toText(r);
+      if(id!==pendingId) return;
+      applyResult(mode,text,r.lines,r.bytes,performance.now()-t0);
+    }catch(e){
+      if(id!==pendingId) return;
+      applyError(CORE.fmtError(e,raw));
+    }
+  };
+  const dispatch=mode=>{
+    clearTimeout(debTimer);
+    const id=++pendingId;
+    lastMode=mode;
+    const unit=mode==='minify'?'':unitOf(indent);
+    if(big){
+      if(!w){                                   /* no Worker available: main-thread fallback */
+        spinner.classList.add('active');
+        const b=big;
+        (b.raw!==undefined?Promise.resolve(b.raw):b.file.text()).then(t=>{
+          if(id!==pendingId||big!==b) return;
+          b.raw=t;
+          if(!b.previewShown) showPreview(t.slice(0,PREVIEW_CHARS),t.length);
+          spinner.classList.remove('active');
+          runSync(t,mode,unit,id);
+        },e=>{spinner.classList.remove('active');applyError(e.message||'Unable to read file.');});
+        return;
       }
+      if(busy) restartWorker();
+      const msg={id,mode,unit};
+      if(workerToken!==srcToken){
+        if(big.file){msg.file=big.file;workerToken=-2;}   /* File handle is cheap to resend; Worker does not cache it */
+        else{msg.raw=big.raw;workerToken=srcToken;}       /* pasted text is cached in the Worker */
+        if(!big.previewShown) msg.wantPreview=PREVIEW_CHARS;
+      }
+      if(lastFormatted.length>20_000_000) clearOutput();  /* free the old huge output before building a new one */
+      setMsg('Working','Formatting '+(big.name||'input')+' in the background…');
+      post(msg);
       return;
     }
-    /* Worker path for large files */
-    spinner.classList.add('active');
-    _w.postMessage({id:++_pendingId,op,raw,indent});
+    const raw=taIn.value;
+    if(!hasText(raw)){setMsg('Empty','Paste JSON first.','err');return;}
+    if(raw.length<SYNC_THRESHOLD||!w){runSync(raw,mode,unit,id);return;}
+    if(busy) restartWorker();
+    workerToken=-1;                            /* Worker cache now holds typed text, not a big source */
+    setMsg('Working','Formatting '+fmt(raw.length)+' chars in the background…');
+    post({id,mode,unit,raw});
   };
   const beautify=()=>dispatch('beautify');
   const minify  =()=>dispatch('minify');
-  /* ── makeItReady ─────────────────────────────────────────────── */
+
+  /* ── Clear ────────────────────────────────────────────────── */
   const makeItReady=()=>{
-    clearTimeout(debTimer); _pendingId++;
+    clearTimeout(debTimer);pendingId++;
+    if(busy) restartWorker();
     spinner.classList.remove('active');
-    setInputValue('',true); /* suppressChange prevents re-entry */
-    _lastFormatted='';_lastParsed=null;_treeContent='';
-    if(_aceOut){_aceOut.setReadOnly(false);_aceOut.setValue('',-1);_aceOut.setReadOnly(true);}
-    treeViewEl.innerHTML='';_toggleMap.clear();_nodeIdCtr=0;
-    metaIn.textContent='0 chars';metaOut.textContent='0 chars';
-    linesEl.textContent='0';bytesEl.textContent='0';
+    exitBig();
+    setInputValue('');
+    metaIn.textContent='0 chars';
+    clearOutput();
     closeSearch();
     setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');
+    taIn.focus();
   };
-  /* ── Clipboard ────────────────────────────────────────────────── */
+
+  /* ── Clipboard ────────────────────────────────────────────── */
   const legacyCopy=text=>{
     const t=Object.assign(document.createElement('textarea'),{value:text,readOnly:true});
     Object.assign(t.style,{position:'fixed',top:'-9999px',opacity:'0'});
     document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);
   };
   const copyOut=async()=>{
-    if(!_lastFormatted){setMsg('Nothing to copy','Generate output first.','err');return;}
+    if(!lastFormatted){setMsg('Nothing to copy','Generate output first.','err');return;}
     try{
-      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(_lastFormatted);
-      else legacyCopy(_lastFormatted);
-      setMsg('Copied','Output JSON copied to clipboard.','ok');
+      if(navigator.clipboard&&window.isSecureContext) await navigator.clipboard.writeText(lastFormatted);
+      else legacyCopy(lastFormatted);
+      setMsg('Copied','Output JSON copied to clipboard ('+fmt(lastFormatted.length)+' chars).','ok');
     }catch(e){setMsg('Copy failed',e.message||'Clipboard access denied.','err');}
+  };
+  const takeText=(text,label)=>{
+    if(text.length>EDIT_LIMIT){
+      clearOutput();enterBig({raw:text},label);
+      dispatch('beautify');
+    }else{
+      exitBig();setInputValue(text);beautify();
+    }
   };
   const pasteIn=async()=>{
     try{
-      if(navigator.clipboard&&window.isSecureContext){
-        const text=await navigator.clipboard.readText();
-        if(!text) return;
-        setInputValue(text,true);
-        metaIn.textContent=text.length+' chars';
-        beautify();
-      }
+      if(!(navigator.clipboard&&window.isSecureContext)){setMsg('Paste unavailable','Use Ctrl+V in the input box.','err');return;}
+      const text=await navigator.clipboard.readText();
+      if(!text) return;
+      takeText(text,'pasted text');
     }catch(e){setMsg('Paste failed',e.message||'Clipboard access denied.','err');}
   };
-  /* ── Download ─────────────────────────────────────────────────── */
+
+  /* ── Download ─────────────────────────────────────────────── */
   const download=()=>{
-    if(!_lastFormatted){setMsg('Nothing to download','Generate output first.','err');return;}
-    const url=URL.createObjectURL(new Blob([_lastFormatted],{type:'application/json'}));
-    const a=Object.assign(document.createElement('a'),{href:url,download:'formatted.json'});
+    if(!lastFormatted){setMsg('Nothing to download','Generate output first.','err');return;}
+    const url=URL.createObjectURL(new Blob([lastFormatted],{type:'application/json'}));
+    const a=Object.assign(document.createElement('a'),{href:url,download:lastMode==='minify'?'minified.json':'formatted.json'});
     document.body.appendChild(a);a.click();document.body.removeChild(a);
-    setTimeout(()=>URL.revokeObjectURL(url),2000);
-    setMsg('Download started','Your formatted JSON file is being saved.','ok');
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    setMsg('Download started','Your JSON file is being saved.','ok');
   };
-  /* ── File loading ─────────────────────────────────────────────── */
+
+  /* ── File loading ─────────────────────────────────────────── */
   const loadFile=async file=>{
     if(!file) return;
     try{
+      if(file.size>EDIT_LIMIT){
+        pendingId++;clearOutput();
+        enterBig({file},file.name);
+        setMsg('Loading',file.name+' ('+(file.size/1048576).toFixed(1)+' MB) — reading and formatting in the background…');
+        dispatch('beautify');
+        return;
+      }
       const text=await file.text();
-      setInputValue(text,true);
-      metaIn.textContent=text.length+' chars';
+      exitBig();
+      setInputValue(text);
+      setMsg('File loaded',file.name+' — formatting…');
       beautify();
-      setMsg('File loaded',file.name+' - processing…','ok');
     }catch(e){setMsg('Upload failed',e.message||'Unable to read this file.','err');}
   };
-  /* ── Debounced auto-beautify ──────────────────────────────── */
-  const debouncedBeautify=()=>{
-    clearTimeout(debTimer);
-    debTimer=setTimeout(()=>{if(getRaw().trim()) beautify();},300);
-  };
-  /* ═══════════════════════════════════════════════════════════
-     TREE BUILDER — GPU-composited, rAF-deferred, ~4 el/node, contain:layout
-     ═══════════════════════════════════════════════════════════
-     Fix 1: scaleY transition (compositor thread, zero layout cost)
-     Fix 2: renderChildren deferred behind requestAnimationFrame
-     Fix 3: insertAdjacentHTML reduces per-node DOM from ~9 → ~4 elements
-     Fix 4: contain:layout style on .tn (CSS, see stylesheet above)
-  ═══════════════════════════════════════════════════════════ */
-  const _CARET_HTML='<svg viewBox="0 0 8 8"><path d="M2 1.5 L6 4 L2 6.5 Z"/></svg>';
-  const _esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  const _typeOf=v=>v===null?'null':Array.isArray(v)?'array':typeof v;
 
-  const _buildNode=(value,key,isLast)=>{
-    const type     =_typeOf(value);
-    const isComplex=type==='object'||type==='array';
+  /* ═══════════════════════════════════════════════════════════
+     TREE VIEW — lazy parse, paged children, no per-node animation
+     ═══════════════════════════════════════════════════════════ */
+  class RawNum{constructor(s){this.s=s;}}            /* keeps big/exact numbers as written */
+  const REVIVER_SOURCE=(()=>{let ok=false;try{JSON.parse('1',(k,v,c)=>{ok=!!(c&&typeof c.source==='string');return v;});}catch(_){}return ok;})();
+  const parseForTree=s=>{
+    if(REVIVER_SOURCE&&/\d{16}|\d\.\d*0(?!\d)|\d[eE]/.test(s))
+      return JSON.parse(s,(k,v,c)=>(typeof v==='number'&&c&&typeof c.source==='string'&&c.source!==String(v))?new RawNum(c.source):v);
+    return JSON.parse(s);
+  };
+  const isContainer=v=>v!==null&&typeof v==='object'&&!(v instanceof RawNum);
+  const CARET='<svg viewBox="0 0 8 8"><path d="M2 1.5 L6 4 L2 6.5 Z"/></svg>';
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const keyText=(key,isArr)=>isArr?'['+key+']':JSON.stringify(key);
+  const leafText=v=>v===null?'null':v instanceof RawNum?v.s:typeof v==='string'?JSON.stringify(v):String(v);
+  const metas=[];
+
+  const buildNode=(value,key,isArrKey,isLast)=>{
     const node=document.createElement('div');node.className='tn';
     const comma=isLast?'':'<span class="json-punct">,</span>';
     const keyHtml=key===null?''
-      :(typeof key==='number'
-        ?`<span class="json-index">[${key}]</span><span class="json-punct">: </span>`
-        :`<span class="json-key">"${_esc(key)}"</span><span class="json-punct">: </span>`);
-
-    /* ── Leaf node: div.tn > div.tn-row  (~2 real elements) ── */
-    if(!isComplex){
-      const cls=type==='string'?'json-str':type==='number'?'json-num':type==='boolean'?'json-bool':'json-null';
-      const raw=type==='string'?_esc(JSON.stringify(value)):type==='null'?'null':_esc(String(value));
-      node.insertAdjacentHTML('beforeend',
-        `<div class="tn-row"><span class="tn-toggle"></span>${keyHtml}<span class="${cls}">${raw}</span>${comma}</div>`);
+      :(isArrKey?'<span class="json-index">['+key+']</span>':'<span class="json-key">'+esc(JSON.stringify(key))+'</span>')
+        +'<span class="json-punct">: </span>';
+    if(!isContainer(value)){
+      const cls=value===null?'json-null':value instanceof RawNum||typeof value==='number'?'json-num':typeof value==='boolean'?'json-bool':'json-str';
+      let txt=leafText(value),extra='';
+      if(txt.length>LEAF_MAX){extra='<span class="tn-trunc"> …('+fmt(txt.length-LEAF_MAX)+' more chars)</span>';txt=txt.slice(0,LEAF_MAX);}
+      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+'<span class="'+cls+'">'+esc(txt)+'</span>'+extra+comma+'</div>';
       return node;
     }
-
-    /* ── Complex node (object/array) ── */
-    const isArr  =type==='array';
-    const entries=isArr?value:Object.keys(value);
-    const count  =entries.length;
-    const open   =isArr?'[':'{';
-    const close  =isArr?']':'}';
-    const nodeId =_nodeIdCtr++;
-
+    const isArr=Array.isArray(value);
+    const keys=isArr?null:Object.keys(value);
+    const count=isArr?value.length:keys.length;
+    const open=isArr?'[':'{',close=isArr?']':'}';
     if(count===0){
-      node.insertAdjacentHTML('beforeend',
-        `<div class="tn-row" data-tn-id="${nodeId}"><span class="tn-toggle"></span>${keyHtml}<span class="json-punct">${open}${close}</span>${comma}</div>`);
+      node.innerHTML='<div class="tn-row"><span class="tn-toggle"></span>'+keyHtml+'<span class="json-punct">'+open+close+'</span>'+comma+'</div>';
       return node;
     }
-
-    const summaryTxt=isArr?`[${count} item${count!==1?'s':''}]`:`{${count} key${count!==1?'s':''}}`;
-
-    node.insertAdjacentHTML('beforeend',
-      `<div class="tn-row clickable is-closed" data-tn-id="${nodeId}">` +
-        `<span class="tn-toggle">${_CARET_HTML}</span>` +
-        `${keyHtml}` +
-        `<span class="json-punct">${open}</span>` +
-        `<span class="tn-summary"> ${summaryTxt}</span>` +
-      `</div>` +
-      `<div class="tn-children collapsed">` +
-        `<div class="tn-inner">` +
-          `<div class="tn-body"></div>` +
-          `<div class="tn-row"><span class="tn-toggle"></span><span class="json-punct">${close}</span>${comma}</div>` +
-        `</div>` +
-      `</div>`
-    );
-
-    const row =node.firstElementChild;              /* div.tn-row */
-    const wrap=row.nextElementSibling;              /* div.tn-children */
-    const body=wrap.querySelector('.tn-body');      /* div.tn-body */
-
-    /* Fix 1 — set initial inline state (height:0 + scaleY(0)) */
-    wrap.style.height='0';
-    wrap.style.transform='scaleY(0)';
-
-    let rendered=false;
-    let collapsed=true;
-
-    /* Fix 2 — synchronous DOM build, called lazily */
-    const renderChildren=()=>{
-      if(rendered) return;
-      rendered=true;
-      const frag=document.createDocumentFragment();
-      for(let idx=0;idx<count;idx++){
-        const item=entries[idx];
-        const ck=isArr?idx:item;
-        const cv=isArr?item:value[item];
-        frag.appendChild(_buildNode(cv,ck,idx===count-1));
-      }
-      body.appendChild(frag);
-    };
-
-    const doToggle=(force,sync)=>{
-      collapsed=force!==undefined?force:!collapsed;
-      wrap.classList.toggle('collapsed',collapsed);
-      row.classList.toggle('is-open',  !collapsed);
-      row.classList.toggle('is-closed', collapsed);
-
-      if(!collapsed){
-        if(sync){
-          /* Sync path: used by search — no animation, children ready immediately */
-          renderChildren();
-          wrap.style.transition='none';
-          wrap.style.height='auto';
-          wrap.style.transform='scaleY(1)';
-          void wrap.offsetHeight;
-          wrap.style.transition='';
-        } else {
-          /* Interactive path: rAF-deferred, GPU-animated */
-          requestAnimationFrame(()=>{
-            renderChildren();
-            wrap.style.height='auto';
-            void wrap.offsetHeight;
-            wrap.style.transform='scaleY(1)';
-          });
-        }
-      } else {
-        wrap.style.transform='scaleY(0)';
-        wrap.addEventListener('transitionend',()=>{
-          if(collapsed) wrap.style.height='0';
-        },{once:true});
-      }
-    };
-
-    _toggleMap.set(nodeId,doToggle);
+    const id=metas.length;
+    const summary=isArr?'['+fmt(count)+' item'+(count!==1?'s':'')+']':'{'+fmt(count)+' key'+(count!==1?'s':'')+'}';
+    node.innerHTML=
+      '<div class="tn-row clickable is-closed" data-tn-id="'+id+'" role="treeitem" aria-expanded="false">'+
+        '<span class="tn-toggle">'+CARET+'</span>'+keyHtml+
+        '<span class="json-punct">'+open+'</span><span class="tn-summary"> '+summary+'</span>'+
+      '</div>'+
+      '<div class="tn-children" hidden>'+
+        '<div class="tn-body"></div>'+
+        '<div class="tn-row"><span class="tn-toggle"></span><span class="json-punct">'+close+'</span>'+comma+'</div>'+
+      '</div>';
+    const row=node.firstElementChild,wrap=row.nextElementSibling;
+    const meta={id,value,isArr,keys,count,rendered:false,from:0,to:0,open:false,row,wrap,body:wrap.firstElementChild,prevBtn:null,nextBtn:null,childEls:[]};
+    metas.push(meta);node._meta=meta;
     return node;
   };
+  /* Children are rendered as a window [from,to) of at most a few pages.
+     "Show previous/next" buttons extend it; search jumps re-window it. */
+  const moreBtn=(meta,dir,n,left)=>{
+    const m=document.createElement('div');m.className='tn-more';
+    m.innerHTML='<button type="button" class="tn-more-btn" data-more-id="'+meta.id+'" data-dir="'+dir+'">Show '+(dir<0?'previous ':'next ')+fmt(n)+' ('+fmt(left)+' '+(dir<0?'above':'remaining')+')</button>';
+    return m;
+  };
+  const buildRange=(meta,from,to)=>{
+    const frag=document.createDocumentFragment();
+    for(let k=from;k<to;k++){
+      const key=meta.isArr?k:meta.keys[k];
+      const el=buildNode(meta.value[key],key,meta.isArr,k===meta.count-1);
+      meta.childEls[k]=el;frag.appendChild(el);
+    }
+    return frag;
+  };
+  const refreshMore=meta=>{
+    if(meta.prevBtn){meta.prevBtn.remove();meta.prevBtn=null;}
+    if(meta.nextBtn){meta.nextBtn.remove();meta.nextBtn=null;}
+    if(meta.from>0){meta.prevBtn=moreBtn(meta,-1,Math.min(TREE_PAGE,meta.from),meta.from);meta.body.prepend(meta.prevBtn);}
+    const left=meta.count-meta.to;
+    if(left>0){meta.nextBtn=moreBtn(meta,1,Math.min(TREE_PAGE,left),left);meta.body.appendChild(meta.nextBtn);}
+  };
+  const renderRange=(meta,from,to)=>{
+    from=Math.max(0,from);to=Math.min(meta.count,to);
+    meta.body.textContent='';meta.childEls=[];meta.prevBtn=meta.nextBtn=null;
+    meta.body.appendChild(buildRange(meta,from,to));
+    meta.from=from;meta.to=to;meta.rendered=true;
+    refreshMore(meta);
+  };
+  const extend=(meta,dir)=>{
+    if(dir>0){
+      const to=Math.min(meta.count,meta.to+TREE_PAGE);
+      const frag=buildRange(meta,meta.to,to);
+      if(meta.nextBtn) meta.body.insertBefore(frag,meta.nextBtn);else meta.body.appendChild(frag);
+      meta.to=to;
+    }else{
+      const from=Math.max(0,meta.from-TREE_PAGE);
+      const frag=buildRange(meta,from,meta.from);
+      const first=meta.prevBtn?meta.prevBtn.nextSibling:meta.body.firstChild;
+      meta.body.insertBefore(frag,first);
+      meta.from=from;
+    }
+    refreshMore(meta);
+  };
+  const ensureChild=(meta,idx)=>{
+    if(!meta.rendered) renderRange(meta,0,TREE_PAGE);
+    if(idx>=meta.from&&idx<meta.to) return;
+    if(idx>=meta.to&&idx<meta.to+TREE_PAGE*3){while(idx>=meta.to) extend(meta,1);return;}
+    if(idx<meta.from&&idx>=meta.from-TREE_PAGE*3){while(idx<meta.from) extend(meta,-1);return;}
+    const start=Math.floor(idx/TREE_PAGE)*TREE_PAGE;
+    renderRange(meta,start,start+TREE_PAGE);
+  };
+  const setOpen=(meta,open)=>{
+    if(meta.open===open) return;
+    meta.open=open;
+    if(open&&!meta.rendered) renderRange(meta,0,TREE_PAGE);
+    meta.wrap.hidden=!open;
+    meta.row.classList.toggle('is-open',open);
+    meta.row.classList.toggle('is-closed',!open);
+    meta.row.setAttribute('aria-expanded',String(open));
+  };
   treeViewEl.addEventListener('click',e=>{
+    const more=e.target.closest('[data-more-id]');
+    if(more){const m=metas[Number(more.dataset.moreId)];if(m) extend(m,Number(more.dataset.dir));return;}
     const r=e.target.closest('[data-tn-id]');
-    if(!r) return;
-    const fn=_toggleMap.get(Number(r.dataset.tnId));if(fn) fn();
+    if(r){const m=metas[Number(r.dataset.tnId)];if(m) setOpen(m,!m.open);}
   });
-  const _renderTree=()=>{
-    if(_lastFormatted.length > 25_000_000) return setMsg('Too large for tree view','File exceeds 25 MB, use Raw mode instead.','err');
-    if(!_lastFormatted||!_lastParsed){treeViewEl.innerHTML='';_treeContent='';return;}
-    if(_treeContent===_lastFormatted) return;
-    _treeContent=_lastFormatted;
-    treeViewEl.innerHTML='';
-    _toggleMap.clear();_nodeIdCtr=0;
-    try{treeViewEl.appendChild(_buildNode(_lastParsed,null,true));}
-    catch(e){console.error('Tree render failed:',e);treeViewEl.textContent='Render error, see console.';}
-    if(_searchOpen&&searchInput.value) runSearchTree(false);
+  const buildTree=()=>{
+    treeViewEl.textContent='';metas.length=0;rootMeta=null;treeHlRow=null;treeBuilt=true;
+    if(!lastFormatted) return;
+    if(lastFormatted.length>TREE_LIMIT){
+      treeViewEl.innerHTML='<p class="tree-note">Tree view is limited to '+fmt(TREE_LIMIT)+' chars. This output has '+fmt(lastFormatted.length)+'. Use Raw view.</p>';
+      return;
+    }
+    if(parsed===undefined){
+      try{parsed=parseForTree(lastFormatted);parsedOk=true;}
+      catch(e){parsedOk=false;treeViewEl.innerHTML='<p class="tree-note">Tree render failed: '+esc(e.message)+'</p>';return;}
+    }
+    const rootEl=buildNode(parsed,null,false,true);
+    treeViewEl.appendChild(rootEl);
+    rootMeta=rootEl._meta||null;
+    if(rootMeta) setOpen(rootMeta,true);
+  };
+  const buildTreeAsync=()=>{
+    if(treeBuilt) {if(searchOpen&&searchInput.value) runSearch(false);return;}
+    if(!lastFormatted){treeViewEl.textContent='';return;}
+    spinner.classList.add('active');
+    const id=pendingId;
+    setTimeout(()=>{                                   /* let the spinner paint first */
+      if(id!==pendingId||outputMode!=='tree'){spinner.classList.remove('active');return;}
+      const t0=performance.now();
+      buildTree();
+      spinner.classList.remove('active');
+      if(lastFormatted.length>1_000_000) setMsg('Tree view','Built in '+Math.round(performance.now()-t0)+' ms.','ok');
+      if(searchOpen&&searchInput.value) runSearch(false);
+    },16);
   };
   const setViewMode=mode=>{
     outputMode=mode;
@@ -1035,215 +1211,255 @@ URL.revokeObjectURL(_workerBlob);
     treeShell.hidden=isRaw;
     viewRawBtn.setAttribute('aria-pressed',String(isRaw));
     viewTreeBtn.setAttribute('aria-pressed',String(!isRaw));
-    if(isRaw){
-      if(_aceOut) setTimeout(()=>_aceOut.resize(true),0);
-      if(_searchOpen&&searchInput.value) runSearchAce(false);
-    } else {
-      requestAnimationFrame(()=>{
-        _renderTree();
-        if(_searchOpen&&searchInput.value) runSearchTree(false);
-      });
-    }
+    if(isRaw){hideHl();if(searchOpen&&searchInput.value) runSearch(false);}
+    else{hideHl();buildTreeAsync();}
   };
+
   /* ═══════════════════════════════════════════════════════════
-     SEARCH ENGINE
-  ═══════════════════════════════════════════════════════════ */
+     SEARCH
+     ═══════════════════════════════════════════════════════════ */
+  const escRe=q=>q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const makePattern=flags=>{
+    searchInput.classList.remove('bad-regex');
+    const q=searchInput.value;if(!q) return null;
+    try{return new RegExp(useRegex?q:escRe(q),flags);}
+    catch(_){searchInput.classList.add('bad-regex');return false;}
+  };
   const updateCount=()=>{
-    const total  =outputMode==='raw'?_aceTotal  :_treeMatches.length;
-    const current=outputMode==='raw'?_aceCurrent:(_treeCurrent+1);
-    const q=searchInput.value;
-    if(!q){searchCount.textContent='';searchCount.className='search-count';searchPrev.disabled=searchNext.disabled=true;return;}
+    const isRaw=outputMode==='raw';
+    const total=isRaw?rawMatches.length/2:treeMatches.length;
+    const cur=isRaw?rawCur:treeCur;
+    const capped=isRaw?rawCapped:treeCapped;
+    if(!searchInput.value){searchCount.textContent='';searchCount.className='search-count';searchPrev.disabled=searchNext.disabled=true;return;}
     if(total===0){
       searchCount.textContent='No results';searchCount.className='search-count no-results';
       searchPrev.disabled=searchNext.disabled=true;
     }else{
-      searchCount.textContent=current+' / '+total;
+      searchCount.textContent=(cur||'–')+' / '+fmt(total)+(capped?'+':'');
       searchCount.className='search-count has-results';
       searchPrev.disabled=searchNext.disabled=false;
     }
   };
-  const runSearchAce=(jump=true)=>{
-    searchInput.classList.remove('bad-regex');
-    _aceTotal=_aceCurrent=0;
-    if(!_aceOut){updateCount();return;}
-    const q=searchInput.value;
-    if(!q){_aceOut.session.highlight(null);updateCount();return;}
-    let pattern;
-    if(_useRegex){try{pattern=new RegExp(q,'gi');}catch{searchInput.classList.add('bad-regex');updateCount();return;}}
-    else{pattern=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');}
-    const text=_aceOut.getValue();
-    _aceTotal=(text.match(pattern)||[]).length;
-    if(_aceTotal>0){
-      _aceOut.session.highlight(pattern);
-      if(jump){_aceCurrent=1;_aceOut.find(q,{backwards:false,wrap:true,regExp:_useRegex,caseSensitive:false});}
-    }else{_aceOut.session.highlight(null);}
-    updateCount();
-  };
-  const navSearchAce=dir=>{
-    if(!_aceTotal||!_aceOut) return;
-    if(dir>0){_aceOut.findNext({wrap:true});_aceCurrent=_aceCurrent<_aceTotal?_aceCurrent+1:1;}
-    else     {_aceOut.findPrevious({wrap:true});_aceCurrent=_aceCurrent>1?_aceCurrent-1:_aceTotal;}
-    updateCount();
-  };
-  const _rowText=(key,value)=>{
-    const kStr=key===null?'':(typeof key==='number'?'['+key+']':'"'+key+'"')+': ';
-    let vStr;
-    if     (value===null)           vStr='null';
-    else if(typeof value==='string')vStr=JSON.stringify(value);
-    else if(typeof value==='number'||typeof value==='boolean')vStr=String(value);
-    else if(Array.isArray(value))   vStr='[ … ('+value.length+' items) ]';
-    else                            vStr='{ … ('+Object.keys(value).length+' keys) }';
-    return kStr+vStr;
-  };
-  const _collectMatchPaths=(data,pattern,path,results)=>{
-    const isArr=Array.isArray(data);
-    const keys =isArr?null:Object.keys(data);
-    const len  =isArr?data.length:keys.length;
-    for(let i=0;i<len;i++){
-      const k        =isArr?i:keys[i];
-      const v        =isArr?data[i]:data[k];
-      const childPath=[...path,k];
-      pattern.lastIndex=0;
-      if(pattern.test(_rowText(k,v))) results.push(childPath);
-      if(v!==null&&typeof v==='object') _collectMatchPaths(v,pattern,childPath,results);
+  /* Raw search: runs on the FULL output, not just the visible window */
+  const runSearchRaw=jump=>{
+    rawMatches=[];rawCur=0;rawCapped=false;hideHl();
+    const re=makePattern('gi');
+    if(!re||!lastFormatted){updateCount();return;}
+    const s=lastFormatted;let m;
+    while((m=re.exec(s))!==null){
+      if(m[0].length===0){re.lastIndex++;continue;}      /* avoid infinite loop on empty matches */
+      if(rawMatches.length>=MAX_MATCHES*2){rawCapped=true;break;}
+      rawMatches.push(m.index,m[0].length);
     }
+    if(jump&&rawMatches.length){rawCur=1;goRaw(0);}
+    updateCount();
   };
-  const _revealPath=path=>{
-    const rootTn=treeViewEl.querySelector(':scope > .tn');
-    if(!rootTn) return null;
-    if(path.length===0) return rootTn.querySelector(':scope > .tn-row');
-    let currentTn=rootTn;
-    for(let depth=0;depth<path.length;depth++){
-      const seg=path[depth];
-      const tnChildren=currentTn.querySelector(':scope > .tn-children');
-      if(tnChildren&&tnChildren.classList.contains('collapsed')){
-        const headerRow=currentTn.querySelector(':scope > .tn-row[data-tn-id]');
-        if(headerRow){const fn=_toggleMap.get(Number(headerRow.dataset.tnId));if(fn) fn(false,true);}
+  function hideHl(){hl=null;outHl.hidden=true;}
+  const placeHl=()=>{
+    if(!hl||outputMode!=='raw'){outHl.hidden=true;return;}
+    const m=metrics(outTa),lh=effLh(outTa,win.lines);
+    outHl.style.width=Math.max(2,hl.vlen*m.cw)+'px';
+    outHl.style.height=lh+'px';
+    outHl.style.transform='translate('+(m.padL+hl.vcol*m.cw-outTa.scrollLeft)+'px,'+(m.padT+hl.line*lh-outTa.scrollTop)+'px)';
+    outHl.hidden=false;
+  };
+  const goRaw=k=>{
+    const s=lastFormatted,pos=rawMatches[2*k],len=rawMatches[2*k+1];
+    if(pos<win.start||pos+len>win.end) showOutWindow(Math.max(0,pos-(OUT_WINDOW>>2)));
+    let line=0,i=win.start-1;
+    while((i=s.indexOf('\n',i+1))!==-1&&i<pos) line++;
+    const lineStart=Math.max(win.start,s.lastIndexOf('\n',pos-1)+1);
+    let tabs=0;while(s.charCodeAt(lineStart+tabs)===9&&lineStart+tabs<pos) tabs++;
+    let lineEnd=s.indexOf('\n',pos);if(lineEnd===-1||lineEnd>win.end) lineEnd=win.end;
+    const m=metrics(outTa);
+    hl={line,vcol:(pos-lineStart)+tabs*(m.tab-1),vlen:Math.max(1,Math.min(len,lineEnd-pos))};
+    const lh=effLh(outTa,win.lines);
+    const y=m.padT+line*lh,x=m.padL+hl.vcol*m.cw;
+    if(y<outTa.scrollTop||y+lh>outTa.scrollTop+outTa.clientHeight) outTa.scrollTop=Math.max(0,y-outTa.clientHeight/3);
+    if(x<outTa.scrollLeft||x+hl.vlen*m.cw>outTa.scrollLeft+outTa.clientWidth) outTa.scrollLeft=Math.max(0,x-outTa.clientWidth/3);
+    placeHl();
+  };
+  let hlRaf=0;
+  outTa.addEventListener('scroll',()=>{if(hl&&!hlRaf) hlRaf=requestAnimationFrame(()=>{hlRaf=0;placeHl();});},{passive:true});
+
+  /* Tree search: walks the parsed data, stores index paths */
+  const runSearchTree=jump=>{
+    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
+    treeMatches=[];treeCur=0;treeCapped=false;
+    const re=makePattern('i');
+    if(!re||!parsedOk||!isContainer(parsed)){updateCount();return;}
+    const path=[];
+    const walk=node=>{
+      const isArr=Array.isArray(node),keys=isArr?null:Object.keys(node),len=isArr?node.length:keys.length;
+      for(let k=0;k<len;k++){
+        if(treeMatches.length>=MAX_MATCHES){treeCapped=true;return;}
+        const key=isArr?k:keys[k],v=node[key];
+        const t=keyText(key,isArr)+': '+(isContainer(v)?(Array.isArray(v)?'[':'{'):leafText(v));
+        path.push(k);
+        if(re.test(t)) treeMatches.push(path.slice());
+        if(isContainer(v)) walk(v);
+        path.pop();
+        if(treeCapped) return;
       }
-      const body=currentTn.querySelector(':scope > .tn-children > .tn-inner > .tn-body');
-      if(!body) return null;
-      const wantText=typeof seg==='number'?'['+seg+']':'"'+seg+'"';
-      let found=null;
-      for(const child of body.querySelectorAll(':scope > .tn')){
-        const keySpan=child.querySelector(':scope > .tn-row > .json-key, :scope > .tn-row > .json-index');
-        if(keySpan&&keySpan.textContent===wantText){found=child;break;}
-      }
-      if(!found) return null;
-      if(depth===path.length-1) return found.querySelector(':scope > .tn-row');
-      currentTn=found;
+    };
+    walk(parsed);
+    if(jump&&treeMatches.length){treeCur=1;goTree(0);}
+    updateCount();
+  };
+  const goTree=k=>{
+    const p=treeMatches[k];if(!p||!rootMeta) return;
+    let meta=rootMeta,row=null;
+    for(let d=0;d<p.length;d++){
+      const idx=p[d];
+      setOpen(meta,true);
+      ensureChild(meta,idx);
+      const el=meta.childEls[idx];if(!el) return;
+      if(d===p.length-1) row=el.firstElementChild;
+      else{meta=el._meta;if(!meta) return;}
     }
-    return null;
+    if(treeHlRow) treeHlRow.classList.remove('tree-sh','active');
+    treeHlRow=row;
+    if(row){row.classList.add('tree-sh','active');row.scrollIntoView({block:'nearest'});}
   };
-  const _revealAndHighlight=idx=>{
-    treeViewEl.querySelectorAll('.tree-sh').forEach(el=>el.classList.remove('tree-sh','active'));
-    const path=_treeMatches[idx];if(!path) return;
-    const row=_revealPath(path);if(!row) return;
-    row.classList.add('tree-sh','active');
-    requestAnimationFrame(()=>row.scrollIntoView({block:'nearest',behavior:'smooth'}));
+  const runSearch=(jump=true)=>{
+    clearTimeout(searchTimer);searchTimer=null;
+    if(outputMode==='raw') runSearchRaw(jump);
+    else if(treeBuilt) runSearchTree(jump);
+    else updateCount();
   };
-  const runSearchTree=(jump=true)=>{
-    treeViewEl.querySelectorAll('.tree-sh').forEach(el=>el.classList.remove('tree-sh','active'));
-    _treeMatches=[];_treeCurrent=-1;
-    searchInput.classList.remove('bad-regex');
-    const q=searchInput.value;
-    if(!q){updateCount();return;}
-    let pattern;
-    if(_useRegex){try{pattern=new RegExp(q,'gi');}catch{searchInput.classList.add('bad-regex');updateCount();return;}}
-    else{pattern=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');}
-    if(!_lastParsed){updateCount();return;}
-    _collectMatchPaths(_lastParsed,pattern,[],_treeMatches);
-    if(_treeMatches.length&&jump) _treeCurrent=0;
-    updateCount();
-    if(_treeMatches.length&&jump) _revealAndHighlight(0);
-  };
-  const navSearchTree=dir=>{
-    if(!_treeMatches.length) return;
-    _treeCurrent=((_treeCurrent+dir)%_treeMatches.length+_treeMatches.length)%_treeMatches.length;
-    _revealAndHighlight(_treeCurrent);
+  const navSearch=dir=>{
+    if(searchTimer) runSearch(true);                 /* flush a pending debounced search */
+    if(outputMode==='raw'){
+      const total=rawMatches.length/2;if(!total) return;
+      rawCur=rawCur+dir;if(rawCur>total) rawCur=1;if(rawCur<1) rawCur=total;
+      goRaw(rawCur-1);
+    }else{
+      const total=treeMatches.length;if(!total) return;
+      treeCur=treeCur+dir;if(treeCur>total) treeCur=1;if(treeCur<1) treeCur=total;
+      goTree(treeCur-1);
+    }
     updateCount();
   };
-  const runSearch=()=>outputMode==='raw'?runSearchAce() :runSearchTree();
-  const navSearch=dir=>outputMode==='raw'?navSearchAce(dir):navSearchTree(dir);
   const openSearch=()=>{
-    _searchOpen=true;
+    searchOpen=true;
     searchBar.removeAttribute('hidden');
     searchInput.focus();searchInput.select();
-    if(searchInput.value) runSearch();
+    if(searchInput.value) runSearch(true);
   };
-  const closeSearch=()=>{
-    if(!_searchOpen) return;
-    _searchOpen=false;_treeMatches=[];_treeCurrent=-1;_aceTotal=_aceCurrent=0;
+  function closeSearch(){
+    if(!searchOpen) return;
+    clearTimeout(searchTimer);searchTimer=null;
+    searchOpen=false;
+    rawMatches=[];rawCur=0;treeMatches=[];treeCur=0;rawCapped=treeCapped=false;
     searchInput.value='';searchBar.setAttribute('hidden','');
     searchCount.textContent='';searchCount.className='search-count';
     searchPrev.disabled=searchNext.disabled=true;
-    if(_aceOut) _aceOut.session.highlight(null);
-    treeViewEl.querySelectorAll('.tree-sh').forEach(el=>el.classList.remove('tree-sh','active'));
-  };
-  /* ── Indent selector ─────────────────────────────────────── */
+    hideHl();
+    if(treeHlRow){treeHlRow.classList.remove('tree-sh','active');treeHlRow=null;}
+  }
+
+  /* ═══════════════════════════════════════════════════════════
+     EVENTS
+     ═══════════════════════════════════════════════════════════ */
+  taIn.addEventListener('input',()=>{
+    const val=taIn.value;
+    metaIn.textContent=fmt(val.length)+' chars';
+    recountInput();
+    clearTimeout(debTimer);
+    if(!hasText(val)){pendingId++;clearOutput();setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');return;}
+    if(val.length>AUTO_LIMIT){setMsg('Auto-format paused','Input is over '+fmt(AUTO_LIMIT)+' chars. Press Beautify or Ctrl+Enter.');return;}
+    debTimer=setTimeout(beautify,300);
+  });
+  taIn.addEventListener('scroll',scheduleGutter,{passive:true});
+  taIn.addEventListener('paste',e=>{
+    const text=e.clipboardData&&e.clipboardData.getData('text/plain');
+    if(!text||text.length<=EDIT_LIMIT) return;               /* normal paste */
+    const all=taIn.value.length===0||(taIn.selectionStart===0&&taIn.selectionEnd===taIn.value.length);
+    if(!all) return;
+    e.preventDefault();
+    takeText(text,'pasted text');
+  });
+  taIn.addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||e.ctrlKey||e.metaKey||e.altKey||taIn.readOnly) return;
+    e.preventDefault();
+    /* insertText keeps the undo history; fallback for older browsers */
+    if(!document.execCommand||!document.execCommand('insertText',false,'  ')){
+      taIn.setRangeText('  ',taIn.selectionStart,taIn.selectionEnd,'end');
+      taIn.dispatchEvent(new Event('input'));
+    }
+  });
+
   indentSelect.addEventListener('change',()=>{
     const v=indentSelect.value;
     indent=v==='tab'?'\t':Number(v);
-    if(_lastFormatted) beautify();
+    if(lastFormatted&&lastMode==='beautify') beautify();
   });
-  /* ── Button listeners ────────────────────────────────────── */
-  document.getElementById('btn-beautify')   .addEventListener('click',beautify);
-  document.getElementById('btn-minify')     .addEventListener('click',minify);
-  document.getElementById('btn-clear')      .addEventListener('click',makeItReady);
-  document.getElementById('btn-copy')       .addEventListener('click',copyOut);
-  document.getElementById('btn-copy-icon')  .addEventListener('click',copyOut);
-  document.getElementById('btn-paste-icon') .addEventListener('click',pasteIn);
-  document.getElementById('btn-download')   .addEventListener('click',download);
-  document.getElementById('btn-sample')     .addEventListener('click',()=>{
-    const text=JSON.stringify(sample);
-    setInputValue(text,true);
-    metaIn.textContent=text.length+' chars';
-    beautify();
+
+  $('btn-beautify').addEventListener('click',beautify);
+  $('btn-minify').addEventListener('click',minify);
+  $('btn-clear').addEventListener('click',makeItReady);
+  $('btn-copy').addEventListener('click',copyOut);
+  $('btn-copy-icon').addEventListener('click',copyOut);
+  $('btn-paste-icon').addEventListener('click',pasteIn);
+  $('btn-download').addEventListener('click',download);
+  $('btn-sample').addEventListener('click',()=>{
+    const sample={
+      app:'JSON Beautifier',version:'3.0.0',
+      features:['beautify','minify','validate','copy','download','dark-mode','search','tree'],
+      hosting:{platform:'GitHub',static:true},
+      keyboard:{beautify:'Ctrl+Enter',minify:'Ctrl+M',find:'Ctrl+F',clear:'Ctrl+Shift+X'}
+    };
+    exitBig();setInputValue(JSON.stringify(sample));beautify();
   });
-  viewRawBtn .addEventListener('click',()=>setViewMode('raw'));
+  viewRawBtn.addEventListener('click',()=>setViewMode('raw'));
   viewTreeBtn.addEventListener('click',()=>setViewMode('tree'));
-  btnUpload.addEventListener('click',()=>fileIn.click());
+  $('btn-upload').addEventListener('click',()=>fileIn.click());
   fileIn.addEventListener('change',ev=>{loadFile(ev.target.files[0]);fileIn.value='';});
-  /* ── Search listeners ────────────────────────────────────── */
-  searchInput.addEventListener('input',()=>{_aceCurrent=_treeCurrent=0;runSearch();});
+
+  searchInput.addEventListener('input',()=>{
+    clearTimeout(searchTimer);
+    const delay=lastFormatted.length>2_000_000?250:lastFormatted.length>200_000?80:0;
+    if(delay===0) runSearch(true);
+    else searchTimer=setTimeout(()=>runSearch(true),delay);
+  });
   searchInput.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();navSearch(1);}
-    if(e.key==='Enter'&& e.shiftKey){e.preventDefault();navSearch(-1);}
-    if(e.key==='Escape'){e.preventDefault();closeSearch();}
+    if(e.key==='Enter'&&!(e.ctrlKey||e.metaKey)){e.preventDefault();navSearch(e.shiftKey?-1:1);}
   });
   searchRegexBtn.addEventListener('click',()=>{
-    _useRegex=!_useRegex;
-    searchRegexBtn.setAttribute('aria-pressed',String(_useRegex));
-    _aceCurrent=_treeCurrent=0;
-    runSearch();
+    useRegex=!useRegex;
+    searchRegexBtn.setAttribute('aria-pressed',String(useRegex));
+    runSearch(true);
   });
-  searchPrev .addEventListener('click',()=>navSearch(-1));
-  searchNext .addEventListener('click',()=>navSearch(1));
+  searchPrev.addEventListener('click',()=>navSearch(-1));
+  searchNext.addEventListener('click',()=>navSearch(1));
   searchClose.addEventListener('click',closeSearch);
-  /* ── Drag-and-drop ───────────────────────────────────────── */
-  dropZone.addEventListener('dragover', e=>{e.preventDefault();dropZone.style.outline='2px dashed var(--color-primary)';});
+
+  dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.style.outline='2px dashed var(--color-primary)';});
   dropZone.addEventListener('dragleave',()=>{dropZone.style.outline='';});
   dropZone.addEventListener('drop',e=>{
     e.preventDefault();dropZone.style.outline='';
     const f=e.dataTransfer.files[0];if(f) loadFile(f);
   });
-  /* ── Global keyboard shortcuts ───────────────────────────────
-     Fires when focus is outside either Ace instance.
-     Shortcuts inside the input Ace are bound as Ace commands above.
-  ──────────────────────────────────────────────────────────── */
+
+  /* Single global shortcut handler (no duplicate handler on the textarea) */
   document.addEventListener('keydown',e=>{
-    const ctrl=e.ctrlKey||e.metaKey;
-    if(ctrl&&e.key==='f')                              {e.preventDefault();openSearch();return;}
-    if(_searchOpen&&e.key==='F3'&&!e.shiftKey)         {e.preventDefault();navSearch(1); return;}
-    if(_searchOpen&&e.key==='F3'&& e.shiftKey)         {e.preventDefault();navSearch(-1);return;}
-    if(e.key==='Escape'&&_searchOpen)                  {e.preventDefault();closeSearch();return;}
-    if(ctrl&&e.key==='Enter')                          {e.preventDefault();beautify();   return;}
-    if(ctrl&&e.key.toLowerCase()==='m'&&!e.shiftKey)   {e.preventDefault();minify();     return;}
-    if(ctrl&&e.shiftKey&&e.key.toLowerCase()==='c')    {e.preventDefault();copyOut();    return;}
-    if(ctrl&&e.shiftKey&&e.key.toLowerCase()==='x')    {e.preventDefault();makeItReady();return;}
+    const ctrl=e.ctrlKey||e.metaKey,k=(e.key||'').toLowerCase();
+    if(ctrl&&!e.shiftKey&&k==='f')            {e.preventDefault();openSearch();return;}
+    if(searchOpen&&e.key==='F3')              {e.preventDefault();navSearch(e.shiftKey?-1:1);return;}
+    if(searchOpen&&e.key==='Escape')          {e.preventDefault();closeSearch();return;}
+    if(ctrl&&e.key==='Enter')                 {e.preventDefault();beautify();return;}
+    if(ctrl&&!e.shiftKey&&k==='m')            {e.preventDefault();minify();return;}
+    if(ctrl&&e.shiftKey&&k==='c')             {e.preventDefault();copyOut();return;}
+    if(ctrl&&e.shiftKey&&k==='x')             {e.preventDefault();makeItReady();return;}
   });
-  /* ── Initial state ───────────────────────────────────────── */
+
+  window.addEventListener('resize',()=>{resetMetrics();scheduleGutter();if(hl) placeHl();});
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{resetMetrics();scheduleGutter();if(hl) placeHl();});
+
+  /* ── Initial state ────────────────────────────────────────── */
   setMsg('Ready','Paste your JSON here, upload a file, or load the sample.');
-  setTimeout(()=>{if(_taIn) _taIn.focus();},50);
+  recountInput();
+  setTimeout(()=>taIn.focus(),50);
 })();
 </script>
 </body>
